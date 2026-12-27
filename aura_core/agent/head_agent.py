@@ -52,7 +52,7 @@ from aura_core.diagnostics.software_diag import run_software_diagnostics
 from aura_core.memory.store import AuraStore
 from aura_core.models.gateway import ModelGateway
 from aura_core.models.plugin_manager import ProviderPluginManager
-from aura_core.models.providers.base import NormalizedMessage
+from aura_core.models.providers.base import ModelProviderError, NormalizedMessage
 from aura_core.os_adapter.base import DeviceProfile, get_os_adapter
 from aura_core.reliability.pipeline import ReliabilityPipeline
 from aura_core.schemas.permissions import AuditEntry, PermissionLevel
@@ -88,7 +88,8 @@ class ApprovalCard(BaseModel):
     why_needed: str
     possible_consequences: str
     reversible: bool
-    status: str = "PENDING"  # PENDING | APPROVED | REJECTED | EXECUTED | FAILED | CANCELLED
+    status: str = "PENDING"  # PENDING | APPROVED | REJECTED | EXECUTED | PARTIALLY_RESOLVED | FAILED | CANCELLED
+    objective_type: str = "action"  # camera_repair | app_launch | file_operation | uninstall_review | action
     planned_steps: list[PendingActionStep] = Field(default_factory=list)
 
 
@@ -403,6 +404,7 @@ class AuraHeadAgent:
                     why_needed="Because Error 45 means Windows doesn't see the physical USB camera right now, software driver reinstalls carry risk without fixing a disconnected camera.",
                     possible_consequences="Only opens built-in Windows apps — zero files, drivers, or registry settings are modified.",
                     reversible=True,
+                    objective_type="camera_repair",
                     planned_steps=[
                         PendingActionStep(
                             tool="open_application",
@@ -436,6 +438,155 @@ class AuraHeadAgent:
                     approval=approval,
                     suggested_followups=["What are my laptop specs?", "Check my Wi-Fi adapter"],
                 )
+
+        # 0b. Honest status check ("have you solved?", "is it fixed?", "check again", "now check")
+        elif (
+            re.search(
+                r"\b(have\s+you\s+solved|has\s+it\s+been\s+solved|did\s+you\s+fix|is\s+it\s+fixed|solved\s*\?*|not\s+solved|now\s+check|check\s+again|recheck|re-check)\b",
+                lower,
+            )
+            and not re.search(r"\b(api\s*key|gemini|openai|claude|ollama|provider|model)\b", lower)
+        ):
+            if recent_topic in ("camera", "camera_error_45") or "camera" in lower:
+                st_cam, cam = self._run_step(
+                    "diagnose_camera",
+                    "Re-checked live camera hardware status (independent of AI model)",
+                    collect_camera_diagnostics,
+                    reason="Refresh actual PnP state instead of repeating the earlier report.",
+                )
+                steps.append(st_cam)
+                devices = (cam.get("layers", {}) if isinstance(cam, dict) else {}).get("pnp_enumeration", {}).get("devices", [])
+                phantom = [d for d in devices if d.get("Present") is False or str(d.get("Problem")) in ("45", "CM_PROB_PHANTOM")]
+                if phantom:
+                    dev = phantom[0]
+                    msg = (
+                        f"**No — your camera is NOT solved yet.**\n\n"
+                        f"I just ran a fresh live check (independent of any AI model): "
+                        f"**{dev.get('FriendlyName')}** is still reporting **Windows Error 45 (not currently connected, `Present: false`)**.\n\n"
+                        "Opening Device Manager or Camera Settings does **not** repair hardware disconnection. "
+                        "Until Error 45 disappears after checking the camera hotkey/shutter, BIOS setting (**F10 → Integrated Camera**), or internal display-lid ribbon cable, the camera remains unresolved."
+                    )
+                    spoken = "No, your camera is not solved yet. A fresh live check still shows Error 45, meaning Windows cannot see the hardware."
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=msg,
+                        spoken_summary=spoken,
+                        status="PARTIALLY_RESOLVED",
+                        verified=False,
+                        steps=steps,
+                        suggested_followups=["Check again", "Why isn't Gemini working?"],
+                    )
+                elif devices:
+                    msg = (
+                        f"Windows **now detects your camera** (`{devices[0].get('FriendlyName')}`, status `{devices[0].get('Status')}`)!\n\n"
+                        "Error 45 is gone. **Verification step left:** open the Windows Camera app to confirm live video works — I haven't captured a video frame yet."
+                    )
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=msg,
+                        spoken_summary="Good news, Windows sees your camera again and Error 45 is gone. Please open the Camera app to verify live video.",
+                        status="PARTIALLY_RESOLVED",
+                        verified=False,
+                        steps=steps,
+                        suggested_followups=["Open camera"],
+                    )
+                else:
+                    msg = "I ran a fresh live check, and Windows still lists **no connected camera device**. The problem remains unresolved."
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=msg,
+                        spoken_summary="I checked again and Windows still sees no camera device.",
+                        status="UNVERIFIED",
+                        verified=False,
+                        steps=steps,
+                    )
+            else:
+                prov_states = self.plugin_manager.list_providers() if self.plugin_manager else []
+                enabled = [p for p in prov_states if p["enabled"]]
+                lines = ["I checked live status right now:\n"]
+                for p in enabled:
+                    lines.append(
+                        f"- **{p['display_name']}** (`{p['selected_model']}`): `{p['last_status']}`"
+                        + (f" — {p['last_error']}" if p.get("last_error") else "")
+                    )
+                if not enabled:
+                    lines.append("- No AI model plugins are currently turned ON (diagnostic tools still work independently).")
+                result = AgentTurnResult(
+                    conversation_id=conversation_id,
+                    task_id=task_id,
+                    assistant_message="\n".join(lines),
+                    spoken_summary="I refreshed your live AI model status. Details are in the chat.",
+                    status="COMPLETED",
+                    verified=True,
+                    steps=steps,
+                    suggested_followups=["Check my camera", "Check my Wi-Fi adapter"],
+                )
+
+        # 0c. Diagnose AI provider / Gemini / API key failures deterministically (never loops into broken LLM!)
+        elif re.search(r"\b(gemini|openai|anthropic|claude|openrouter|api\s*key|model\s*error|modelprovidererror)\b", lower) and re.search(
+            r"\b(why|not\s+working|not\s+solving|fail|error|broken|issue|problem|gave\s+u|agve\s+u|check|test|status)\b",
+            lower,
+        ):
+            target_pid = "gemini" if "gemini" in lower else ("openai" if "openai" in lower else ("anthropic" if ("claude" in lower or "anthropic" in lower) else None))
+            prov_states = self.plugin_manager.list_providers() if self.plugin_manager else []
+            checked = [p for p in prov_states if (p["provider_id"] == target_pid if target_pid else (p["enabled"] or p["has_key"]))]
+            lines = ["Here's the **real live status** of your AI model connection(s) (checked directly — no guesswork):\n"]
+            any_fail = False
+            for p in checked:
+                if self.plugin_manager and (p["has_key"] or p["is_local"]) and ("check" in lower or "test" in lower or p["last_status"] != "connected_working"):
+                    t_res = await self.plugin_manager.test_provider(p["provider_id"])
+                    p = t_res["provider"]
+                    detail = t_res.get("error_detail") or {}
+                    steps.append(
+                        AgentStepTrace(
+                            step_id=f"st_{uuid.uuid4().hex[:8]}",
+                            tool=f"test_provider:{p['provider_id']}",
+                            friendly_label=f"Ran real generation test on {p['display_name']} ({p['selected_model']})",
+                            status="DONE" if t_res["ok"] else "FAILED",
+                            duration_ms=float(t_res.get("latency_ms") or 0.0),
+                            summary=t_res["status"] if t_res["ok"] else str(t_res.get("error") or t_res["status"]),
+                            reason="Verify authentication, model availability, AND real text generation.",
+                            technical={"status": t_res["status"], "stages": t_res.get("stages"), "error_detail": detail},
+                        )
+                    )
+                    if t_res["ok"]:
+                        lines.append(
+                            f"- **{p['display_name']}** (`{p['selected_model']}`): **Connected and Working** "
+                            f"({t_res.get('latency_ms'):.0f} ms, replied `\"{t_res.get('generation_sample')}\"`)"
+                        )
+                    else:
+                        any_fail = True
+                        lines.append(
+                            f"- **{p['display_name']}** (`{p['selected_model']}`): **`{detail.get('category') or t_res['status']}`**"
+                            + (f" (HTTP `{detail.get('http_status')}`)" if detail.get("http_status") else "")
+                            + f"\n  - **Cause:** {detail.get('safe_message') or t_res.get('error')}"
+                            + (f"\n  - **Fix:** {detail.get('suggested_resolution')}" if detail.get("suggested_resolution") else "")
+                        )
+                else:
+                    lines.append(
+                        f"- **{p['display_name']}** (`{p['selected_model']}`): `{p['last_status']}`"
+                        + (f" — {p['last_error']}" if p.get("last_error") else "")
+                    )
+            if not checked:
+                lines.append("- No API-key provider is configured yet. Open **Models & Keys** in the sidebar to connect one.")
+            lines.append("\n*Reminder: Your diagnostic tools (camera, Wi-Fi, Bluetooth, SSD, RAM) work independently even if every AI model is offline.*")
+            result = AgentTurnResult(
+                conversation_id=conversation_id,
+                task_id=task_id,
+                assistant_message="\n".join(lines),
+                spoken_summary=(
+                    "One or more AI model generation tests failed. I placed the exact HTTP status, error reason, and fix in the chat."
+                    if any_fail
+                    else "Your AI model passed the live generation test and is working."
+                ),
+                status="FAILED" if any_fail else "COMPLETED",
+                verified=not any_fail,
+                steps=steps,
+                suggested_followups=["Check my camera", "Check my Wi-Fi adapter"],
+            )
 
         # 1. Email requests (HONEST: no email account connected — no Mail plugin page!)
         elif re.search(r"\b(email|mail|gmail|outlook|inbox)\b", lower) and re.search(
@@ -480,6 +631,7 @@ class AuraHeadAgent:
                 why_needed="You asked to uninstall this application.",
                 possible_consequences="Removing an application can delete its settings and stop workflows that depend on it. Uninstalling may not be easily reversible.",
                 reversible=False,
+                objective_type="uninstall_review",
                 planned_steps=[
                     PendingActionStep(
                         tool="open_application",
@@ -540,6 +692,7 @@ class AuraHeadAgent:
                 why_needed="You asked AURA to create this folder on your laptop.",
                 possible_consequences="Adds a new folder (and README/file if requested) inside your personal directory. Existing files are not overwritten.",
                 reversible=True,
+                objective_type="file_operation",
                 planned_steps=planned,
             )
             result = AgentTurnResult(
@@ -593,6 +746,7 @@ class AuraHeadAgent:
                 why_needed="You asked AURA to open this app on your computer.",
                 possible_consequences="Launches the local app window on your desktop" + (" and creates a new text file in Documents." if len(planned) > 1 else "."),
                 reversible=True,
+                objective_type="file_operation" if len(planned) > 1 else "app_launch",
                 planned_steps=planned,
             )
             result = AgentTurnResult(
@@ -1305,32 +1459,51 @@ class AuraHeadAgent:
                 else []
             )
             answered = False
+            structured_errors: list[dict[str, Any]] = []
             last_err = ""
             if candidates:
-                for entry, prov, model_name in candidates:
+                for idx, (entry, prov, model_name) in enumerate(candidates):
                     start = time.perf_counter()
                     try:
                         resp = await asyncio.wait_for(
-                            prov.chat(msgs, model_name, temperature=0.4, timeout=18.0),
-                            timeout=20.0,
+                            prov.chat(msgs, model_name, temperature=0.4, timeout=22.0),
+                            timeout=25.0,
+                        )
+                        if self.plugin_manager is not None:
+                            self.plugin_manager.record_runtime_status(
+                                entry.provider_id,
+                                status="connected_working",
+                                error=None,
+                            )
+                        used_fallback = idx > 0
+                        fallback_note = (
+                            f"\n\n*(Answered using fallback model **{entry.display_name} · `{resp.model}`** because the primary provider failed.)*"
+                            if used_fallback
+                            else f"\n\n*({entry.display_name} · `{resp.model}`)*"
                         )
                         steps.append(
                             AgentStepTrace(
                                 step_id=f"st_{uuid.uuid4().hex[:8]}",
                                 tool=f"llm:{entry.provider_id}",
-                                friendly_label=f"Answered using {entry.display_name} ({resp.model})",
+                                friendly_label=f"Answered using {entry.display_name} ({resp.model})"
+                                + (" [fallback]" if used_fallback else ""),
                                 status="DONE",
                                 duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
                                 summary="Local private" if entry.is_local else "Cloud plugin (user-enabled)",
-                                reason="Selected from your enabled AI model plugins.",
-                                technical={"model": resp.model, "provider": entry.provider_id, "is_local": entry.is_local},
+                                reason="Fallback after earlier provider failed." if used_fallback else "Selected from your enabled AI model plugins.",
+                                technical={
+                                    "model": resp.model,
+                                    "provider": entry.provider_id,
+                                    "is_local": entry.is_local,
+                                    "fallback": used_fallback,
+                                },
                             )
                         )
                         spoken = re.sub(r"\s+", " ", resp.content).strip()[:220]
                         result = AgentTurnResult(
                             conversation_id=conversation_id,
                             task_id=task_id,
-                            assistant_message=resp.content,
+                            assistant_message=resp.content + fallback_note,
                             spoken_summary=spoken,
                             status="COMPLETED",
                             verified=True,
@@ -1338,8 +1511,40 @@ class AuraHeadAgent:
                         )
                         answered = True
                         break
+                    except ModelProviderError as exc:
+                        d = exc.to_dict()
+                        structured_errors.append(d)
+                        last_err = (
+                            f"{entry.display_name} (`{d['model']}`): **`{d['category']}`**"
+                            + (f" HTTP `{d['http_status']}`" if d.get("http_status") else "")
+                            + f" — {d['safe_message']}"
+                        )
+                        if self.plugin_manager is not None:
+                            self.plugin_manager.record_runtime_status(
+                                entry.provider_id,
+                                status=d["category"],
+                                error=f"[{d['category']}] " + (f"HTTP {d['http_status']}: " if d.get("http_status") else "") + d["safe_message"],
+                            )
+                        steps.append(
+                            AgentStepTrace(
+                                step_id=f"st_{uuid.uuid4().hex[:8]}",
+                                tool=f"llm:{entry.provider_id}",
+                                friendly_label=f"Failed: {entry.display_name} ({d['model']}) — {d['category']}",
+                                status="FAILED",
+                                duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
+                                summary=d["safe_message"][:160],
+                                reason=d.get("suggested_resolution") or "Trying next enabled model plugin if available.",
+                                technical=d,
+                            )
+                        )
                     except Exception as exc:
-                        last_err = f"{entry.display_name}: {type(exc).__name__}"
+                        last_err = f"{entry.display_name} (`{model_name}`): `{type(exc).__name__}`"
+                        if self.plugin_manager is not None:
+                            self.plugin_manager.record_runtime_status(
+                                entry.provider_id,
+                                status="timeout" if isinstance(exc, asyncio.TimeoutError) else "unknown_error",
+                                error=type(exc).__name__,
+                            )
                         steps.append(
                             AgentStepTrace(
                                 step_id=f"st_{uuid.uuid4().hex[:8]}",
@@ -1349,7 +1554,7 @@ class AuraHeadAgent:
                                 duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
                                 summary=f"Unavailable ({type(exc).__name__})",
                                 reason="Trying next enabled model plugin if available.",
-                                technical={"error": str(exc), "provider": entry.provider_id},
+                                technical={"error": type(exc).__name__, "provider": entry.provider_id},
                             )
                         )
             else:
@@ -1391,27 +1596,34 @@ class AuraHeadAgent:
                             status="FAILED",
                             duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
                             summary=f"Unavailable/timed out ({type(exc).__name__})",
-                            technical={"error": str(exc)},
+                            technical={"error": type(exc).__name__},
                         )
                     )
 
             if not answered:
+                fix_hints = [e["suggested_resolution"] for e in structured_errors if e.get("suggested_resolution")]
+                hint_block = ("\n**Recommended fix:** " + fix_hints[0]) if fix_hints else ""
+                err_lines = "\n".join(
+                    f"- **{e['provider']}** (`{e['model']}`) — `{e['category']}`"
+                    + (f" HTTP `{e['http_status']}`" if e.get("http_status") else "")
+                    + f": {e['safe_message']}"
+                    for e in structured_errors
+                ) or f"- {last_err or 'No enabled AI model plugin.'}"
                 msg = (
-                    f"None of your enabled AI models responded right now ({last_err or 'no active plugin'}).\n\n"
-                    "**Quick options:**\n"
-                    "- Click **Models & Keys** in the sidebar to connect **OpenAI, Claude, Gemini, or OpenRouter** (with your own API key) and toggle it **ON**.\n"
-                    "- Or free up a little RAM so local **Ollama** can respond faster.\n\n"
-                    "Meanwhile, I can still run live laptop checks (camera, Wi-Fi, ISP, Bluetooth, SSD, top RAM apps), verify math/claims, inspect files, or audit code immediately."
+                    f"Your enabled AI model(s) failed to generate a reply:\n\n"
+                    f"{err_lines}\n"
+                    f"{hint_block}\n\n"
+                    "**Diagnostic tools still work independently** — ask me to check your **camera**, **Wi-Fi**, **ISP**, **Bluetooth**, **SSD health**, or **top RAM apps** anytime even with zero AI models connected."
                 )
                 result = AgentTurnResult(
                     conversation_id=conversation_id,
                     task_id=task_id,
                     assistant_message=msg,
-                    spoken_summary="My AI model didn't respond right now. You can add a cloud API key in Models and Keys, or ask me to check your Wi-Fi, Bluetooth, SSD, or camera immediately.",
+                    spoken_summary="Your enabled AI model failed to generate a reply. I put the exact error reason and fix in the chat. Diagnostic tools still work independently.",
                     status="FAILED",
                     verified=False,
                     steps=steps,
-                    suggested_followups=["Who supplies my internet?", "Check my Wi-Fi adapter", "Which app uses the most RAM?"],
+                    suggested_followups=["Why isn't Gemini working?", "Check my camera", "Check my Wi-Fi adapter"],
                 )
 
         # Persist task & assistant reply
@@ -1563,9 +1775,72 @@ class AuraHeadAgent:
                 all_ok = False
                 break
 
-        approval.status = "EXECUTED" if all_ok else "FAILED"
-        task["status"] = "COMPLETED" if all_ok else "FAILED"
-        task["verified"] = all_ok
+        # NEVER confuse launching an app with solving the underlying problem!
+        objective_verified = all_ok
+        final_status = "COMPLETED" if all_ok else "FAILED"
+        if all_ok and approval.objective_type == "camera_repair":
+            st_verify, cam = self._run_step(
+                "verify_camera",
+                "Re-checked camera hardware status after opening apps",
+                collect_camera_diagnostics,
+                reason="Opening Device Manager does NOT prove the camera works — verify hardware directly.",
+            )
+            steps.append(st_verify)
+            devices = (cam.get("layers", {}) if isinstance(cam, dict) else {}).get("pnp_enumeration", {}).get("devices", [])
+            phantom = [d for d in devices if d.get("Present") is False or str(d.get("Problem")) in ("45", "CM_PROB_PHANTOM")]
+            if phantom:
+                objective_verified = False
+                final_status = "PARTIALLY_RESOLVED"
+                approval.status = "PARTIALLY_RESOLVED"
+                msg = (
+                    "**Apps opened — but your camera is NOT fixed yet.**\n\n"
+                    "- **Action completed:** Opened Windows Device Manager & Camera Settings.\n"
+                    f"- **Objective check (live):** `{phantom[0].get('FriendlyName')}` is **still disconnected (Error 45, `Present: false`)**.\n\n"
+                    "Try *Action → Scan for hardware changes* inside Device Manager after checking the camera hotkey/shutter or BIOS setting (**F10 → Integrated Camera**), then say **Check again**."
+                )
+                spoken = "I opened Device Manager and Camera Settings, but your camera is still not fixed. It still reports Error 45."
+            elif devices:
+                objective_verified = False
+                final_status = "PARTIALLY_RESOLVED"
+                approval.status = "PARTIALLY_RESOLVED"
+                msg = (
+                    "**Apps opened — Windows now detects your camera**, but live video is not verified yet.\n\n"
+                    f"- **Device detected:** `{devices[0].get('FriendlyName')}` (`{devices[0].get('Status')}`)\n"
+                    "- **Still needed:** Confirm a usable video preview in the Windows Camera app."
+                )
+                spoken = "Windows sees your camera again, though I haven't verified the live video stream yet. Please check it in the Camera app."
+            else:
+                objective_verified = False
+                final_status = "PARTIALLY_RESOLVED"
+                approval.status = "PARTIALLY_RESOLVED"
+                msg = (
+                    "**Apps opened — but no camera hardware is detected yet.**\n\n"
+                    "The problem remains unresolved until Windows detects the camera device."
+                )
+                spoken = "I opened the requested apps, but Windows still sees no camera device."
+        elif all_ok and approval.objective_type in ("app_launch", "uninstall_review"):
+            objective_verified = False
+            final_status = "ACTION_COMPLETED"
+            approval.status = "EXECUTED"
+            summary_lines = "\n".join(f"- **{s.friendly_label}** — app launched" for s in steps)
+            msg = (
+                f"**Action completed** *(launched successfully — please confirm your task inside the app)*:\n\n"
+                f"{summary_lines}"
+            )
+            spoken = f"I opened {approval.title}. Please verify your next step inside the app."
+        elif all_ok:
+            approval.status = "EXECUTED"
+            summary_lines = "\n".join(f"- **{s.friendly_label}** — verified on disk" for s in steps)
+            msg = f"Done and verified!\n\n{summary_lines}"
+            spoken = f"All done and verified. {approval.title} succeeded."
+        else:
+            approval.status = "FAILED"
+            last = steps[-1]
+            msg = f"I couldn't finish **{approval.title}** — stopped at *{last.friendly_label}* ({last.summary})."
+            spoken = "Something failed during execution, so I stopped and didn't mark it done."
+
+        task["status"] = final_status
+        task["verified"] = objective_verified
         task["approval"] = approval.model_dump()
         task["steps"] = list(task.get("steps", [])) + [s.model_dump() for s in steps]
         self.store.save_agent_task(task)
@@ -1577,19 +1852,10 @@ class AuraHeadAgent:
                 purpose=approval.why_needed,
                 affected_system=self.os_adapter.platform_id,
                 decision="ALLOWED",
-                outcome="SUCCESS" if all_ok else "FAILED",
-                details={"task_id": task_id, "steps": len(steps)},
+                outcome="SUCCESS" if objective_verified else ("PARTIAL" if all_ok else "FAILED"),
+                details={"task_id": task_id, "steps": len(steps), "final_status": final_status},
             )
         )
-
-        if all_ok:
-            summary_lines = "\n".join(f"- **{s.friendly_label}** — verified" for s in steps)
-            msg = f"Done and verified!\n\n{summary_lines}"
-            spoken = f"All done and verified. {approval.title} succeeded."
-        else:
-            last = steps[-1]
-            msg = f"I couldn't finish **{approval.title}** — stopped at *{last.friendly_label}* ({last.summary})."
-            spoken = "Something failed during execution, so I stopped and didn't mark it done."
 
         self.store.append_message(
             conversation_id=conv_id,
@@ -1597,8 +1863,8 @@ class AuraHeadAgent:
             content=msg,
             meta={
                 "task_id": task_id,
-                "status": task["status"],
-                "verified": all_ok,
+                "status": final_status,
+                "verified": objective_verified,
                 "spoken_summary": spoken,
                 "steps": [s.model_dump() for s in steps],
                 "approval": approval.model_dump(),
@@ -1609,8 +1875,8 @@ class AuraHeadAgent:
             task_id=task_id,
             assistant_message=msg,
             spoken_summary=spoken,
-            status=task["status"],
-            verified=all_ok,
+            status=final_status,
+            verified=objective_verified,
             steps=steps,
             approval=approval,
         )

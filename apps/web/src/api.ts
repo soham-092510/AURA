@@ -319,7 +319,25 @@ export const api = {
       { method: "PATCH", body: JSON.stringify(payload) },
     ),
   testProvider: (providerId: string) =>
-    request<{ ok: boolean; error: string | null; models: string[]; provider: ProviderPlugin }>(
+    request<{
+      ok: boolean;
+      status: string;
+      error: string | null;
+      error_detail?: {
+        provider: string;
+        model: string;
+        category: string;
+        http_status: number | null;
+        safe_message: string;
+        retryable: boolean;
+        suggested_resolution: string;
+      } | null;
+      stages?: { stage: string; label: string; ok: boolean }[];
+      models: string[];
+      generation_sample?: string | null;
+      latency_ms?: number | null;
+      provider: ProviderPlugin;
+    }>(
       `/providers/${encodeURIComponent(providerId)}/test`,
       { method: "POST" },
     ),

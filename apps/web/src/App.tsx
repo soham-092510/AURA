@@ -988,6 +988,16 @@ export function App() {
                                     Verified
                                   </span>
                                 )}
+                                {m.status === "PARTIALLY_RESOLVED" && (
+                                  <span className="aura-badge aura-badge-warn px-2 py-0.5 text-[10px] font-medium">
+                                    Partially resolved — check needed
+                                  </span>
+                                )}
+                                {m.status === "ACTION_COMPLETED" && (
+                                  <span className="aura-badge aura-badge-neu px-2 py-0.5 text-[10px] font-medium">
+                                    Action completed
+                                  </span>
+                                )}
                                 {m.status === "FAILED" && (
                                   <span className="aura-badge aura-badge-err px-2 py-0.5 text-[10px] font-medium">
                                     Could not complete

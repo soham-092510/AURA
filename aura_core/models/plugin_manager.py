@@ -1,26 +1,31 @@
-"""LLM provider plugin manager — connects local & cloud LLMs with DPAPI-protected keys.
+"""LLM provider plugin manager — real generation tests, structured errors, DPAPI keys.
 
 Rules:
 - Local Ollama is enabled by default and requires no API key.
-- Cloud providers (OpenAI, Anthropic, Gemini, OpenRouter, custom OpenAI-compatible)
-  are disabled by default until the user explicitly enters an API key AND enables them.
-- Official key-generation URLs are included so the user can create keys directly on
-  each provider's official website. AURA never supplies shared/third-party keys.
-- Raw keys are NEVER returned to the API or stored in SQLite/logs.
+- Cloud providers are disabled by default until the user enters an API key AND enables them.
+- `test_provider()` NEVER marks a provider as `connected_working` just because `GET /models`
+  returned HTTP 200 — it MUST succeed on a real tiny generation request and return readable text!
+- Raw API keys are NEVER logged, returned, or stored in SQLite.
 """
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-import httpx
-
 from aura_core.config import Settings
 from aura_core.memory.store import AuraStore
 from aura_core.models.providers.anthropic import AnthropicProvider
-from aura_core.models.providers.base import LLMProvider
+from aura_core.models.providers.base import (
+    ERROR_NETWORK,
+    ERROR_UNKNOWN,
+    LLMProvider,
+    ModelProviderError,
+    NormalizedMessage,
+    redact_secrets,
+)
 from aura_core.models.providers.gemini import GeminiProvider
 from aura_core.models.providers.ollama import OllamaProvider
 from aura_core.models.providers.openai_compat import OpenAICompatibleProvider
@@ -102,8 +107,13 @@ PROVIDER_CATALOG: tuple[ProviderCatalogEntry, ...] = (
         key_page_url="https://aistudio.google.com/app/apikey",
         docs_url="https://ai.google.dev/gemini-api/docs",
         default_base_url="https://generativelanguage.googleapis.com/v1beta",
-        default_model="gemini-2.0-flash",
-        suggested_models=["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro"],
+        default_model="gemini-3.5-flash-lite",
+        suggested_models=[
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.8-flash",
+        ],
         capabilities=["chat", "reasoning", "code", "json_mode"],
     ),
     ProviderCatalogEntry(
@@ -120,7 +130,7 @@ PROVIDER_CATALOG: tuple[ProviderCatalogEntry, ...] = (
         suggested_models=[
             "openai/gpt-4o-mini",
             "anthropic/claude-3.5-sonnet",
-            "google/gemini-2.0-flash-001",
+            "google/gemini-2.5-flash",
             "deepseek/deepseek-chat",
         ],
         capabilities=["chat", "reasoning", "code", "multi_vendor"],
@@ -147,7 +157,7 @@ VALID_ROLES = ("general", "primary", "fast", "reasoning", "fallback")
 
 
 class ProviderPluginManager:
-    """Manages provider connection states, DPAPI-stored keys, testing, and routing."""
+    """Manages provider connection states, DPAPI-stored keys, real generation tests, and routing."""
 
     def __init__(
         self,
@@ -192,8 +202,8 @@ class ProviderPluginManager:
         )
 
         enabled = bool(row["enabled"]) if row is not None else entry.is_local
-        # Never allow a key-required cloud provider to stay effectively enabled without a key
         ready = (not entry.requires_api_key) or bool(key_status["has_key"])
+        raw_status = row["last_status"] if row else ("not_configured" if (entry.requires_api_key and not key_status["has_key"]) else "untested")
 
         return {
             "provider_id": entry.provider_id,
@@ -219,7 +229,7 @@ class ProviderPluginManager:
             "key_source": str(key_status["key_source"]),
             "storage_backend": str(key_status["storage_backend"]),
             "last_tested_at": row["last_tested_at"] if row else None,
-            "last_status": row["last_status"] if row else "untested",
+            "last_status": raw_status,
             "last_error": row["last_error"] if row else None,
         }
 
@@ -247,7 +257,7 @@ class ProviderPluginManager:
             selected_model=(selected_model or cur["selected_model"]).strip(),
             role=str(cur["role"]),
             base_url=(base_url or cur["base_url"]).strip(),
-            last_status="saved_untested",
+            last_status="credentials_saved",
             last_error=None,
         )
         return self._effective_state(entry)
@@ -262,7 +272,7 @@ class ProviderPluginManager:
             selected_model=str(cur["selected_model"]),
             role=str(cur["role"]),
             base_url=str(cur["base_url"]),
-            last_status="key_removed",
+            last_status="not_configured",
             last_error=None,
         )
         return self._effective_state(entry)
@@ -280,9 +290,7 @@ class ProviderPluginManager:
         cur = self._effective_state(entry)
         new_enabled = bool(cur["enabled"]) if enabled is None else bool(enabled)
         if new_enabled and entry.requires_api_key and not cur["has_key"]:
-            raise ValueError(
-                f"Add an API key for {entry.display_name} before turning it ON."
-            )
+            raise ValueError(f"Add an API key for {entry.display_name} before turning it ON.")
         new_role = str(cur["role"]) if role is None else role.strip().lower()
         if new_role not in VALID_ROLES:
             raise ValueError(f"Invalid role '{role}'. Allowed: {', '.join(VALID_ROLES)}.")
@@ -291,7 +299,6 @@ class ProviderPluginManager:
             raise ValueError("Base URL must start with http:// or https://.")
         new_model = str(cur["selected_model"]) if selected_model is None else selected_model.strip()
 
-        # Keep only one explicit "primary" provider when user promotes one
         if new_role == "primary":
             for other in PROVIDER_CATALOG:
                 if other.provider_id != entry.provider_id:
@@ -307,14 +314,19 @@ class ProviderPluginManager:
                             last_error=other_state["last_error"],
                         )
 
+        # If model changed, reset status to credentials_saved so user re-tests generation!
+        next_status = str(cur["last_status"])
+        if selected_model is not None and new_model != str(cur["selected_model"]) and cur["has_key"]:
+            next_status = "credentials_saved"
+
         self.store.save_provider_connection(
             provider_id=entry.provider_id,
             enabled=new_enabled,
             selected_model=new_model or entry.default_model,
             role=new_role,
             base_url=new_base or entry.default_base_url,
-            last_status=str(cur["last_status"]),
-            last_error=cur["last_error"],
+            last_status=next_status,
+            last_error=cur["last_error"] if next_status == cur["last_status"] else None,
         )
         return self._effective_state(entry)
 
@@ -340,106 +352,268 @@ class ProviderPluginManager:
             model,
         )
 
+    def record_runtime_status(self, provider_id: str, *, status: str, error: str | None = None) -> None:
+        """Persist latest real runtime generation result (never silent)."""
+        entry = self._get_entry(provider_id)
+        cur = self._effective_state(entry)
+        now = datetime.now(timezone.utc).isoformat()
+        self.store.save_provider_connection(
+            provider_id=entry.provider_id,
+            enabled=bool(cur["enabled"]),
+            selected_model=str(cur["selected_model"]),
+            role=str(cur["role"]),
+            base_url=str(cur["base_url"]),
+            last_tested_at=now,
+            last_status=status,
+            last_error=redact_secrets(error) if error else None,
+        )
+
     async def test_provider(self, provider_id: str) -> dict[str, Any]:
+        """Full 4-stage real connection test: key -> auth/models -> model valid -> real generation."""
+        import httpx
+
         entry = self._get_entry(provider_id)
         state = self._effective_state(entry)
         now = datetime.now(timezone.utc).isoformat()
         base_url = str(state["base_url"]).rstrip("/")
+        model = str(state["selected_model"])
         key, _ = self.credentials.get_key(entry.provider_id, env_fallback=self._env_key(entry.provider_id))
+
+        stages: list[dict[str, Any]] = []
 
         if entry.requires_api_key and not key:
             err = f"No API key saved for {entry.display_name}."
             self.store.save_provider_connection(
                 provider_id=entry.provider_id,
                 enabled=False,
-                selected_model=str(state["selected_model"]),
+                selected_model=model,
                 role=str(state["role"]),
                 base_url=base_url,
                 last_tested_at=now,
-                last_status="missing_key",
+                last_status="not_configured",
                 last_error=err,
             )
-            return {"ok": False, "error": err, "models": [], "provider": self._effective_state(entry)}
+            return {
+                "ok": False,
+                "status": "not_configured",
+                "error": err,
+                "error_detail": {
+                    "provider": entry.provider_id,
+                    "model": model,
+                    "category": "not_configured",
+                    "http_status": None,
+                    "safe_message": err,
+                    "retryable": False,
+                    "suggested_resolution": f"Get a key at {entry.key_page_url} and save it first.",
+                },
+                "stages": stages,
+                "models": [],
+                "generation_sample": None,
+                "provider": self._effective_state(entry),
+            }
+
+        stages.append({"stage": "credentials", "label": "Credentials loaded securely", "ok": True})
 
         discovered: list[str] = []
-        ok = False
-        err: str | None = None
+        error_detail: dict[str, Any] | None = None
+        final_status = "provider_unavailable"
+        generation_sample: str | None = None
+        gen_latency_ms: float | None = None
+
         try:
+            # Stage 2: Authentication + Model Discovery
             if entry.provider_id == "ollama":
                 prov = OllamaProvider(base_url)
-                ok, _ = await prov.health_check()
-                if ok:
-                    ms = await prov.list_models()
-                    discovered = [m.name for m in ms if m.available]
-                else:
-                    err = f"Ollama not reachable at {base_url}."
+                ok_h, _ = await prov.health_check()
+                if not ok_h:
+                    raise ModelProviderError(
+                        f"Ollama not reachable at {base_url}.",
+                        provider="ollama",
+                        model=model,
+                        category=ERROR_NETWORK,
+                        retryable=True,
+                        suggested_resolution="Ensure Ollama is running locally.",
+                    )
+                ms = await prov.list_models()
+                discovered = [m.name for m in ms if m.available]
+            elif entry.provider_id == "gemini":
+                gprov = GeminiProvider(api_key=key, base_url=base_url, default_model=model, max_retries=0)
+                discovered = await gprov.discover_chat_models(timeout=12.0)
             elif entry.provider_id == "anthropic":
-                async with httpx.AsyncClient(timeout=10.0) as client:
+                async with httpx.AsyncClient(timeout=12.0) as client:
                     resp = await client.get(
                         f"{base_url}/v1/models",
-                        headers={
-                            "x-api-key": key,
-                            "anthropic-version": "2023-06-01",
-                        },
+                        headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
                     )
-                    if resp.status_code == 200:
-                        ok = True
-                        data = resp.json()
-                        discovered = [str(m.get("id")) for m in (data.get("data") or []) if m.get("id")][:25]
-                    else:
-                        err = f"Anthropic returned HTTP {resp.status_code}."
-            elif entry.provider_id == "gemini":
-                async with httpx.AsyncClient(timeout=10.0) as client:
-                    resp = await client.get(
-                        f"{base_url}/models",
-                        params={"key": key},
-                    )
-                    if resp.status_code == 200:
-                        ok = True
-                        data = resp.json()
-                        discovered = [
-                            str(m.get("name", "")).removeprefix("models/")
-                            for m in (data.get("models") or [])
-                            if m.get("name")
-                        ][:25]
-                    else:
-                        err = f"Gemini returned HTTP {resp.status_code}."
+                    if resp.status_code != 200:
+                        from aura_core.models.providers.base import classify_http_error
+
+                        info = classify_http_error(
+                            provider="Anthropic Claude",
+                            model=model,
+                            status_code=resp.status_code,
+                            raw_body=resp.text,
+                            api_key=key,
+                        )
+                        raise ModelProviderError(
+                            info["safe_message"],
+                            provider="anthropic",
+                            model=model,
+                            category=info["category"],
+                            http_status=resp.status_code,
+                            retryable=info["retryable"],
+                            suggested_resolution=info["suggested_resolution"],
+                        )
+                    discovered = [str(m.get("id")) for m in (resp.json().get("data") or []) if m.get("id")][:30]
             else:
                 headers = {"Authorization": f"Bearer {key}"} if key else {}
-                async with httpx.AsyncClient(timeout=10.0, trust_env=not base_url.startswith("http://127.0.0.1")) as client:
+                async with httpx.AsyncClient(
+                    timeout=12.0,
+                    trust_env=not base_url.startswith(("http://127.0.0.1", "http://localhost")),
+                ) as client:
                     resp = await client.get(f"{base_url}/models", headers=headers)
-                    if resp.status_code == 200:
-                        ok = True
-                        data = resp.json()
-                        discovered = [str(m.get("id")) for m in (data.get("data") or []) if m.get("id")][:25]
-                    else:
-                        err = f"{entry.display_name} returned HTTP {resp.status_code}."
+                    if resp.status_code != 200:
+                        from aura_core.models.providers.base import classify_http_error
+
+                        info = classify_http_error(
+                            provider=entry.display_name,
+                            model=model,
+                            status_code=resp.status_code,
+                            raw_body=resp.text,
+                            api_key=key,
+                        )
+                        raise ModelProviderError(
+                            info["safe_message"],
+                            provider=entry.provider_id,
+                            model=model,
+                            category=info["category"],
+                            http_status=resp.status_code,
+                            retryable=info["retryable"],
+                            suggested_resolution=info["suggested_resolution"],
+                        )
+                    discovered = [str(m.get("id")) for m in (resp.json().get("data") or []) if m.get("id")][:30]
+
+            stages.append(
+                {
+                    "stage": "authenticated",
+                    "label": f"Authenticated ({len(discovered)} model(s) discovered)",
+                    "ok": True,
+                }
+            )
+
+            # Stage 3: Verify selected model is listed (when discovery returned a list)
+            clean_model = model.removeprefix("models/")
+            if discovered and clean_model not in discovered:
+                stages.append(
+                    {
+                        "stage": "model_available",
+                        "label": f"Model '{clean_model}' not found in available list",
+                        "ok": False,
+                    }
+                )
+            else:
+                stages.append(
+                    {
+                        "stage": "model_available",
+                        "label": f"Model '{clean_model}' listed as available",
+                        "ok": True,
+                    }
+                )
+
+            # Stage 4: REAL small generation request (never fake `Connected` from GET /models alone!)
+            client_obj, chosen_model = self._build_client(entry)
+            if isinstance(client_obj, GeminiProvider):
+                client_obj.max_retries = 0
+            t0 = time.perf_counter()
+            gen_resp = await client_obj.chat(
+                [NormalizedMessage(role="user", content="Reply with the single word OK.")],
+                chosen_model,
+                temperature=0.0,
+                timeout=18.0,
+            )
+            gen_latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            generation_sample = gen_resp.content.strip()[:120]
+            stages.append(
+                {
+                    "stage": "generation_successful",
+                    "label": f"Generation succeeded ({gen_latency_ms:.0f} ms): '{generation_sample}'",
+                    "ok": True,
+                }
+            )
+            final_status = "connected_working"
+
+        except ModelProviderError as exc:
+            error_detail = exc.to_dict()
+            final_status = exc.category
+            stages.append(
+                {
+                    "stage": exc.category,
+                    "label": exc.safe_message[:180],
+                    "ok": False,
+                }
+            )
         except Exception as exc:
-            ok = False
-            err = f"Connection check failed: {type(exc).__name__}"
+            safe_msg = redact_secrets(f"{type(exc).__name__}: {exc}", (key,))
+            error_detail = {
+                "provider": entry.provider_id,
+                "model": model,
+                "category": ERROR_UNKNOWN,
+                "http_status": None,
+                "safe_message": safe_msg,
+                "retryable": False,
+                "suggested_resolution": "Inspect the error message and retry.",
+            }
+            final_status = ERROR_UNKNOWN
+            stages.append({"stage": ERROR_UNKNOWN, "label": safe_msg[:180], "ok": False})
+
+        ok = final_status == "connected_working"
+        err_summary = None if ok else (
+            f"[{error_detail.get('category')}] "
+            + (f"HTTP {error_detail['http_status']}: " if error_detail.get("http_status") else "")
+            + str(error_detail.get("safe_message") or "Test failed")
+            if error_detail
+            else "Generation test failed."
+        )
 
         self.store.save_provider_connection(
             provider_id=entry.provider_id,
             enabled=bool(state["enabled"]),
-            selected_model=str(state["selected_model"]),
+            selected_model=model,
             role=str(state["role"]),
             base_url=base_url,
             last_tested_at=now,
-            last_status="connected" if ok else "failed",
-            last_error=err,
+            last_status=final_status,
+            last_error=err_summary,
         )
         updated = self._effective_state(entry)
-        return {"ok": ok, "error": err, "models": discovered, "provider": updated}
+        return {
+            "ok": ok,
+            "status": final_status,
+            "error": err_summary,
+            "error_detail": error_detail,
+            "stages": stages,
+            "models": discovered,
+            "generation_sample": generation_sample,
+            "latency_ms": gen_latency_ms,
+            "provider": updated,
+        }
 
     def get_active_chat_candidates(self) -> list[tuple[ProviderCatalogEntry, LLMProvider, str]]:
-        """Return enabled+ready providers ordered: primary first, then cloud/local enabled."""
+        """Return enabled+ready providers ordered: primary first, then fast, then general/fallback."""
         states = [self._effective_state(e) for e in PROVIDER_CATALOG]
         active_states = [s for s in states if s["enabled"] and s["ready"]]
-        # Prioritize user-chosen 'primary', then other enabled cloud providers, then ollama
+
         def _sort_key(s: dict[str, Any]) -> tuple[int, int]:
-            role_rank = 0 if s["role"] == "primary" else (1 if s["role"] == "fast" else 2)
-            local_rank = 0 if s["is_local"] else 1
-            return (role_rank, local_rank)
+            role_rank = {
+                "primary": 0,
+                "fast": 1,
+                "reasoning": 2,
+                "general": 3,
+                "fallback": 4,
+            }.get(str(s["role"]), 3)
+            # Prefer already-verified connected_working providers on ties
+            health_rank = 0 if s["last_status"] == "connected_working" else 1
+            return (role_rank, health_rank)
 
         active_states.sort(key=_sort_key)
         out: list[tuple[ProviderCatalogEntry, LLMProvider, str]] = []

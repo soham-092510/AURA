@@ -26,7 +26,8 @@ export function ModelsKeysModal({ onClose }: Props) {
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
   const [baseDrafts, setBaseDrafts] = useState<Record<string, string>>({});
   const [discovered, setDiscovered] = useState<Record<string, string[]>>({});
-  const [feedback, setFeedback] = useState<Record<string, { ok: boolean; msg: string }>>({});
+  const [stageLogs, setStageLogs] = useState<Record<string, { stage: string; label: string; ok: boolean }[]>>({});
+  const [feedback, setFeedback] = useState<Record<string, { ok: boolean; msg: string; resolution?: string }>>({});
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -126,20 +127,26 @@ export function ModelsKeysModal({ onClose }: Props) {
 
   const handleTest = async (p: ProviderPlugin) => {
     setBusyId(p.provider_id);
-    setFeedback((f) => ({ ...f, [p.provider_id]: { ok: true, msg: "Testing live connection…" } }));
+    setStageLogs((s) => ({ ...s, [p.provider_id]: [] }));
+    setFeedback((f) => ({ ...f, [p.provider_id]: { ok: true, msg: "Running auth → model → real generation test…" } }));
     try {
       const res = await api.testProvider(p.provider_id);
       replaceProvider(res.provider);
       if (res.models.length > 0) {
         setDiscovered((prev) => ({ ...prev, [p.provider_id]: res.models }));
       }
+      if (res.stages) {
+        setStageLogs((s) => ({ ...s, [p.provider_id]: res.stages ?? [] }));
+      }
+      const det = res.error_detail;
       setFeedback((f) => ({
         ...f,
         [p.provider_id]: {
           ok: res.ok,
           msg: res.ok
-            ? `Connected! Found ${res.models.length} model${res.models.length === 1 ? "" : "s"}.`
-            : res.error || "Connection test failed.",
+            ? `Connected & Working! Replied "${res.generation_sample ?? "OK"}" in ${Math.round(res.latency_ms ?? 0)} ms (${res.models.length} models).`
+            : `${det?.http_status ? `HTTP ${det.http_status} · ` : ""}${det?.category ?? res.status}: ${det?.safe_message ?? res.error ?? "Generation test failed."}`,
+          resolution: det?.suggested_resolution,
         },
       }));
     } catch (err) {
@@ -238,13 +245,30 @@ export function ModelsKeysModal({ onClose }: Props) {
                 ].filter(Boolean)),
               );
               const fb = feedback[p.provider_id];
-              const badgeClass = p.last_status === "connected"
+              const badgeClass = p.last_status === "connected_working"
                 ? "aura-badge-ok"
-                : p.last_status === "failed"
+                : ["invalid_credentials", "unsupported_model", "rate_limited", "quota_billing", "timeout", "network_error", "malformed_response", "provider_unavailable", "bad_request", "failed", "unknown_error"].includes(p.last_status)
                   ? "aura-badge-err"
                   : p.is_local || p.has_key
                     ? "aura-badge-warn"
                     : "aura-badge-neu";
+              const statusLabel = p.last_status === "connected_working"
+                ? "Connected & Working"
+                : p.last_status === "unsupported_model"
+                  ? "Unsupported model"
+                  : p.last_status === "invalid_credentials"
+                    ? "Invalid key"
+                    : p.last_status === "rate_limited"
+                      ? "Rate limited"
+                      : p.last_status === "quota_billing"
+                        ? "Quota / billing"
+                        : p.last_status === "credentials_saved"
+                          ? `Saved — click Test (${p.key_mask})`
+                          : p.has_key
+                            ? `${p.last_status} (${p.key_mask})`
+                            : p.is_local
+                              ? "Ready (untested)"
+                              : "No key yet";
 
               return (
                 <div
@@ -262,15 +286,7 @@ export function ModelsKeysModal({ onClose }: Props) {
                           {p.is_local ? "Local · Private" : "Cloud · API Key"}
                         </span>
                         <span className={`aura-badge ${badgeClass} px-2 py-0.5 text-[10px]`}>
-                          {p.last_status === "connected"
-                            ? "Connected"
-                            : p.last_status === "failed"
-                              ? "Test failed"
-                              : p.has_key
-                                ? `Key saved (${p.key_mask})`
-                                : p.is_local
-                                  ? "Ready (no key)"
-                                  : "No key yet"}
+                          {statusLabel}
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-[var(--aura-muted)]">{p.description}</p>
@@ -410,19 +426,40 @@ export function ModelsKeysModal({ onClose }: Props) {
                     </button>
                   </div>
 
-                  {/* Per-provider feedback */}
+                  {/* Per-provider feedback + live 4-stage verification */}
                   {fb && (
                     <div
-                      className={`flex items-center gap-1.5 text-[11px] ${
+                      className={`space-y-1 text-[11px] ${
                         fb.ok ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"
                       }`}
                     >
-                      {fb.ok ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                      ) : (
-                        <XCircle className="h-3.5 w-3.5 shrink-0" />
+                      <div className="flex items-start gap-1.5">
+                        {fb.ok ? (
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        ) : (
+                          <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        )}
+                        <span>{fb.msg}</span>
+                      </div>
+                      {fb.resolution && !fb.ok && (
+                        <p className="pl-5 text-[10px] text-[var(--aura-muted)]">
+                          Fix: {fb.resolution}
+                        </p>
                       )}
-                      <span>{fb.msg}</span>
+                    </div>
+                  )}
+                  {stageLogs[p.provider_id] && stageLogs[p.provider_id].length > 0 && (
+                    <div className="space-y-0.5 rounded-lg bg-black/5 px-2.5 py-1.5 text-[10px] text-[var(--aura-muted)]">
+                      {stageLogs[p.provider_id].map((st, idx) => (
+                        <div key={idx} className="flex items-center gap-1.5">
+                          <span
+                            className={`inline-block h-1.5 w-1.5 rounded-full ${
+                              st.ok ? "bg-emerald-500" : "bg-rose-500"
+                            }`}
+                          />
+                          <span>{st.label}</span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>

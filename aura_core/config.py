@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-3-5-sonnet-latest"
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     # Estimated grid carbon intensity (kg CO2 per kWh; clearly disclosed as ESTIMATE)
     grid_carbon_intensity_kg_per_kwh: float = Field(default=0.475, ge=0.0, le=2.0)

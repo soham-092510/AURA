@@ -1,19 +1,24 @@
-"""Optional OpenAI-compatible cloud provider adapter.
-
-Inactive unless both an API key is configured AND privacy policy + per-request consent allow cloud calls.
-"""
+"""Optional OpenAI-compatible cloud provider adapter with structured error classification."""
 
 from __future__ import annotations
 
+import asyncio
 import time
+from typing import Any
 
 import httpx
 
 from aura_core.models.providers.base import (
+    ERROR_INVALID_CREDENTIALS,
+    ERROR_MALFORMED_RESPONSE,
+    ERROR_NETWORK,
+    ERROR_TIMEOUT,
     LLMProvider,
     ModelProviderError,
     NormalizedLLMResponse,
     NormalizedMessage,
+    classify_http_error,
+    redact_secrets,
 )
 from aura_core.schemas.reports import ModelInfo
 
@@ -28,11 +33,13 @@ class OpenAICompatibleProvider(LLMProvider):
         base_url: str = "https://api.openai.com/v1",
         api_key: str = "",
         default_model: str = "gpt-4o-mini",
+        max_retries: int = 1,
     ) -> None:
         self.provider_name = provider_name
         self.base_url = base_url.rstrip("/")
         self._api_key = api_key.strip()
         self.default_model = default_model
+        self.max_retries = max(0, min(max_retries, 3))
 
     @property
     def is_configured(self) -> bool:
@@ -46,7 +53,7 @@ class OpenAICompatibleProvider(LLMProvider):
                     provider=self.provider_name,
                     is_local=False,
                     available=False,
-                    notes="Not configured (set AURA_CLOUD_API_KEY and AURA_ALLOW_CLOUD_MODELS=true).",
+                    notes="Not configured (add API key in Models & Keys).",
                 )
             ]
         return [
@@ -55,7 +62,7 @@ class OpenAICompatibleProvider(LLMProvider):
                 provider=self.provider_name,
                 is_local=False,
                 available=True,
-                notes="Configured; requires explicit per-request cloud consent.",
+                notes="Configured; test generation before relying on this model.",
             )
         ]
 
@@ -71,13 +78,18 @@ class OpenAICompatibleProvider(LLMProvider):
         json_mode: bool = False,
         timeout: float = 60.0,
     ) -> NormalizedLLMResponse:
+        chosen = model or self.default_model
         if not self.is_configured:
             raise ModelProviderError(
-                "Cloud model provider is not configured. Set AURA_CLOUD_API_KEY first."
+                f"{self.provider_name} is not configured.",
+                provider=self.provider_name,
+                model=chosen,
+                category=ERROR_INVALID_CREDENTIALS,
+                suggested_resolution="Add your API key in Models & Keys.",
             )
 
-        payload: dict[str, object] = {
-            "model": model or self.default_model,
+        payload: dict[str, Any] = {
+            "model": chosen,
             "messages": [{"role": m.role, "content": m.content} for m in messages],
             "temperature": temperature,
         }
@@ -88,42 +100,95 @@ class OpenAICompatibleProvider(LLMProvider):
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
-        start = time.perf_counter()
-        try:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                resp = await client.post(
-                    f"{self.base_url}/chat/completions",
-                    json=payload,
-                    headers=headers,
+        trust_env = not self.base_url.startswith(("http://127.0.0.1", "http://localhost"))
+        attempt = 0
+        while True:
+            start = time.perf_counter()
+            try:
+                async with httpx.AsyncClient(timeout=timeout, trust_env=trust_env) as client:
+                    resp = await client.post(
+                        f"{self.base_url}/chat/completions",
+                        json=payload,
+                        headers=headers,
+                    )
+            except httpx.TimeoutException as exc:
+                err = ModelProviderError(
+                    f"{self.provider_name} timed out after {timeout:.0f}s.",
+                    provider=self.provider_name,
+                    model=chosen,
+                    category=ERROR_TIMEOUT,
+                    retryable=True,
                 )
-                resp.raise_for_status()
+                if attempt < self.max_retries:
+                    attempt += 1
+                    await asyncio.sleep(0.6 * attempt)
+                    continue
+                raise err from exc
+            except httpx.HTTPError as exc:
+                raise ModelProviderError(
+                    redact_secrets(f"{self.provider_name} network error: {type(exc).__name__}", (self._api_key,)),
+                    provider=self.provider_name,
+                    model=chosen,
+                    category=ERROR_NETWORK,
+                    retryable=True,
+                ) from exc
+
+            if resp.status_code != 200:
+                info = classify_http_error(
+                    provider=self.provider_name,
+                    model=chosen,
+                    status_code=resp.status_code,
+                    raw_body=resp.text,
+                    api_key=self._api_key,
+                )
+                err = ModelProviderError(
+                    info["safe_message"],
+                    provider=self.provider_name,
+                    model=chosen,
+                    category=info["category"],
+                    http_status=resp.status_code,
+                    retryable=info["retryable"],
+                    suggested_resolution=info["suggested_resolution"],
+                )
+                if err.retryable and attempt < self.max_retries:
+                    attempt += 1
+                    await asyncio.sleep(0.8 * attempt)
+                    continue
+                raise err
+
+            try:
                 data = resp.json()
-        except httpx.TimeoutException as exc:
-            raise ModelProviderError(
-                f"Cloud provider timed out after {timeout:.0f}s."
-            ) from exc
-        except httpx.HTTPStatusError as exc:
-            raise ModelProviderError(
-                f"Cloud provider returned HTTP {exc.response.status_code}."
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise ModelProviderError(
-                "Could not reach configured cloud model endpoint."
-            ) from exc
+            except Exception as exc:
+                raise ModelProviderError(
+                    f"{self.provider_name} returned malformed JSON.",
+                    provider=self.provider_name,
+                    model=chosen,
+                    category=ERROR_MALFORMED_RESPONSE,
+                ) from exc
 
-        latency_ms = round((time.perf_counter() - start) * 1000.0, 2)
-        choices = data.get("choices") or []
-        if not choices:
-            raise ModelProviderError("Cloud provider returned an empty choices list.")
-        content = (choices[0].get("message") or {}).get("content", "")
-        usage = data.get("usage") or {}
-
-        return NormalizedLLMResponse(
-            content=content,
-            model=data.get("model") or model,
-            provider=self.provider_name,
-            is_local=False,
-            latency_ms=latency_ms,
-            prompt_tokens=usage.get("prompt_tokens"),
-            completion_tokens=usage.get("completion_tokens"),
-        )
+            choices = data.get("choices") or []
+            if not choices:
+                raise ModelProviderError(
+                    f"{self.provider_name} returned an empty choices list.",
+                    provider=self.provider_name,
+                    model=chosen,
+                    category=ERROR_MALFORMED_RESPONSE,
+                )
+            content = str((choices[0].get("message") or {}).get("content", "")).strip()
+            if not content:
+                raise ModelProviderError(
+                    f"{self.provider_name} returned empty message content.",
+                    provider=self.provider_name,
+                    model=chosen,
+                    category=ERROR_MALFORMED_RESPONSE,
+                )
+            usage = data.get("usage") or {}
+            return NormalizedLLMResponse(
+                content=content,
+                model=str(data.get("model") or chosen),
+                provider=self.provider_name,
+                is_local=False,
+                latency_ms=round((time.perf_counter() - start) * 1000.0, 2),
+                prompt_tokens=usage.get("prompt_tokens"),
+                completion_tokens=usage.get("completion_tokens"),
+            )
