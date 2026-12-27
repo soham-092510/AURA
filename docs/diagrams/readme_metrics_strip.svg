@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 132" width="1200" height="132" role="img" aria-label="AURA Verified Engineering Metrics">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="132" rx="12" fill="url(#cardBg)" stroke="#334155" stroke-width="1"/>
+
+  <!-- Card 1 -->
+  <g>
+    <rect x="18" y="18" width="276" height="96" rx="8" fill="#1e293b" fill-opacity="0.55" stroke="#334155" stroke-width="0.9"/>
+    <line x1="18" y1="20" x2="294" y2="20" stroke="#10b981" stroke-width="2.5"/>
+    <text x="156" y="59" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', serif" font-size="31" font-weight="700" fill="#f8fafc">64 / 64</text>
+    <text x="156" y="81" text-anchor="middle" font-family="Consolas, monospace" font-size="10.2" font-weight="600" letter-spacing="1.8" fill="#6ee7b7">AUTOMATED TESTS PASSED</text>
+    <text x="156" y="99" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="10.2" fill="#94a3b8">Unit, Integration, Security &amp; Ruff Clean</text>
+  </g>
+
+  <!-- Card 2 -->
+  <g>
+    <rect x="314" y="18" width="276" height="96" rx="8" fill="#1e293b" fill-opacity="0.55" stroke="#334155" stroke-width="0.9"/>
+    <line x1="314" y1="20" x2="590" y2="20" stroke="#6366f1" stroke-width="2.5"/>
+    <text x="452" y="59" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', serif" font-size="31" font-weight="700" fill="#f8fafc">930 ms</text>
+    <text x="452" y="81" text-anchor="middle" font-family="Consolas, monospace" font-size="10.2" font-weight="600" letter-spacing="1.8" fill="#a5b4fc">LIVE GEMINI 3.5 FLASH-LITE</text>
+    <text x="452" y="99" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="10.2" fill="#94a3b8">4-Stage Real Generation Verified (HTTP 200)</text>
+  </g>
+
+  <!-- Card 3 -->
+  <g>
+    <rect x="610" y="18" width="276" height="96" rx="8" fill="#1e293b" fill-opacity="0.55" stroke="#334155" stroke-width="0.9"/>
+    <line x1="610" y1="20" x2="886" y2="20" stroke="#14b8a6" stroke-width="2.5"/>
+    <text x="748" y="59" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', serif" font-size="31" font-weight="700" fill="#f8fafc">0</text>
+    <text x="748" y="81" text-anchor="middle" font-family="Consolas, monospace" font-size="10.2" font-weight="600" letter-spacing="1.8" fill="#5eead4">PLAINTEXT SECRETS STORED</text>
+    <text x="748" y="99" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="10.2" fill="#94a3b8">DPAPI Vault &amp; Header-Only Auth</text>
+  </g>
+
+  <!-- Card 4 -->
+  <g>
+    <rect x="906" y="18" width="276" height="96" rx="8" fill="#1e293b" fill-opacity="0.55" stroke="#334155" stroke-width="0.9"/>
+    <line x1="906" y1="20" x2="1182" y2="20" stroke="#f59e0b" stroke-width="2.5"/>
+    <text x="1044" y="59" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', serif" font-size="31" font-weight="700" fill="#f8fafc">16,971+</text>
+    <text x="1044" y="81" text-anchor="middle" font-family="Consolas, monospace" font-size="10.2" font-weight="600" letter-spacing="1.8" fill="#fcd34d">ORGANIZED LINES OF CODE</text>
+    <text x="1044" y="99" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="10.2" fill="#94a3b8">129+ Modular Python, TS &amp; Doc Files</text>
+  </g>
+</svg>

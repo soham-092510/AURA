@@ -1,74 +1,89 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="AURA — Autonomous Universal Reasoning and Action">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 290" width="1200" height="290" role="img" aria-label="AURA — Autonomous Universal Reasoning and Action">
   <defs>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a">
-        <animate attributeName="stop-color" values="#0f172a;#1e1b4b;#0f172a" dur="10s" repeatCount="indefinite"/>
-      </stop>
-      <stop offset="50%" stop-color="#1e293b">
-        <animate attributeName="stop-color" values="#1e293b;#1e3a8a;#115e59;#1e293b" dur="12s" repeatCount="indefinite"/>
-      </stop>
-      <stop offset="100%" stop-color="#0f766e">
-        <animate attributeName="stop-color" values="#0f766e;#4338ca;#0f766e" dur="10s" repeatCount="indefinite"/>
-      </stop>
+    <linearGradient id="bgMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="52%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#0f2933"/>
     </linearGradient>
-    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
-      <stop offset="30%" stop-color="#818cf8" stop-opacity="1"/>
-      <stop offset="65%" stop-color="#2dd4bf" stop-opacity="1"/>
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.38"/>
-      <stop offset="60%" stop-color="#2dd4bf" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    <radialGradient id="auroraLeft" cx="22%" cy="30%" r="48%">
+      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.34">
+        <animate attributeName="stop-opacity" values="0.28;0.42;0.28" dur="9s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
-      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#94a3b8" stroke-opacity="0.08" stroke-width="1"/>
+    <radialGradient id="auroraRight" cx="78%" cy="68%" r="46%">
+      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.30">
+        <animate attributeName="stop-opacity" values="0.24;0.38;0.24" dur="11s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldRule" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0"/>
+      <stop offset="28%" stop-color="#818cf8" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#e2e8f0" stop-opacity="1"/>
+      <stop offset="72%" stop-color="#2dd4bf" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="blueprintGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94a3b8" stroke-opacity="0.065" stroke-width="0.9"/>
     </pattern>
   </defs>
 
-  <rect width="1200" height="220" rx="18" fill="url(#bgGrad)"/>
-  <rect width="1200" height="220" rx="18" fill="url(#grid)"/>
+  <rect width="1200" height="290" rx="16" fill="url(#bgMain)"/>
+  <rect width="1200" height="290" rx="16" fill="url(#auroraLeft)"/>
+  <rect width="1200" height="290" rx="16" fill="url(#auroraRight)"/>
+  <rect width="1200" height="290" rx="16" fill="url(#blueprintGrid)"/>
+  <rect x="10" y="10" width="1180" height="270" rx="11" fill="none" stroke="#cbd5e1" stroke-opacity="0.16" stroke-width="1"/>
 
-  <!-- Soft ambient pulsing halo -->
-  <circle cx="600" cy="110" r="170" fill="url(#orbGlow)">
-    <animate attributeName="r" values="155;190;155" dur="6s" repeatCount="indefinite"/>
-  </circle>
-
-  <!-- Animated circuit pulse nodes -->
-  <g stroke="#64748b" stroke-opacity="0.35" stroke-width="1.2" fill="none">
-    <path d="M 60 155 L 180 155 L 220 115 L 330 115"/>
-    <path d="M 1140 65 L 1020 65 L 980 105 L 870 105"/>
-    <path d="M 90 70 L 210 70 L 250 100"/>
-    <path d="M 1110 155 L 990 155 L 950 125"/>
+  <!-- Precision orbital geometry -->
+  <g fill="none" stroke="#cbd5e1" stroke-opacity="0.12">
+    <circle cx="600" cy="145" r="108" stroke-dasharray="3 6">
+      <animateTransform attributeName="transform" type="rotate" from="0 600 145" to="360 600 145" dur="48s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="600" cy="145" r="154" stroke-dasharray="1 9">
+      <animateTransform attributeName="transform" type="rotate" from="360 600 145" to="0 600 145" dur="64s" repeatCount="indefinite"/>
+    </circle>
   </g>
-  <circle cx="330" cy="115" r="3.5" fill="#2dd4bf">
-    <animate attributeName="opacity" values="0.3;1;0.3" dur="3s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="870" cy="105" r="3.5" fill="#818cf8">
-    <animate attributeName="opacity" values="1;0.3;1" dur="3.4s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="180" cy="155" r="3" fill="#38bdf8">
-    <animate attributeName="opacity" values="0.2;0.95;0.2" dur="4s" repeatCount="indefinite"/>
-  </circle>
-  <circle cx="1020" cy="65" r="3" fill="#2dd4bf">
-    <animate attributeName="opacity" values="0.9;0.2;0.9" dur="3.8s" repeatCount="indefinite"/>
+
+  <!-- Corner hairline marks -->
+  <g stroke="#64748b" stroke-opacity="0.45" stroke-width="1.2" fill="none">
+    <path d="M 28 48 L 28 28 L 48 28"/>
+    <path d="M 1152 28 L 1172 28 L 1172 48"/>
+    <path d="M 28 242 L 28 262 L 48 262"/>
+    <path d="M 1152 262 L 1172 262 L 1172 242"/>
+  </g>
+
+  <!-- Top editorial eyebrow -->
+  <text x="600" y="54" text-anchor="middle" font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" letter-spacing="3.2" fill="#94a3b8">
+    S.P.I.T. CSE  /  ENGINEERING RELEASE v0.1.0  /  MIT LICENSED
+  </text>
+
+  <!-- High-contrast editorial serif wordmark -->
+  <text x="600" y="138" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', 'Book Antiqua', Palatino, serif" font-size="84" font-weight="700" letter-spacing="20" fill="#f8fafc">
+    AURA
+  </text>
+
+  <!-- Glowing hairline divider -->
+  <rect x="290" y="156" width="620" height="1.6" fill="url(#goldRule)"/>
+  <circle cx="600" cy="156.8" r="3.2" fill="#f8fafc">
+    <animate attributeName="opacity" values="0.6;1;0.6" dur="3.5s" repeatCount="indefinite"/>
   </circle>
 
-  <!-- Center crisp title -->
-  <text x="600" y="96" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif" font-size="62" font-weight="800" letter-spacing="14" fill="#f8fafc">AURA</text>
+  <!-- Clean geometric sans subtitle -->
+  <text x="600" y="192" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="17.5" font-weight="500" letter-spacing="4.6" fill="#e2e8f0">
+    AUTONOMOUS UNIVERSAL REASONING &amp; ACTION
+  </text>
 
-  <!-- Shimmer divider -->
-  <rect x="330" y="112" width="540" height="2.5" rx="2" fill="url(#accentLine)"/>
+  <text x="600" y="222" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="400" letter-spacing="1.2" fill="#94a3b8">
+    Local-First AI Reliability Verification   ·   Read-Only System Diagnostics   ·   Honest Human-Supervised Agency
+  </text>
 
-  <text x="600" y="146" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif" font-size="18" font-weight="500" letter-spacing="3.5" fill="#cbd5e1">AUTONOMOUS UNIVERSAL REASONING &amp; ACTION</text>
-  <text x="600" y="176" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif" font-size="12.5" font-weight="500" letter-spacing="1.4" fill="#94a3b8">LOCAL-FIRST AI RELIABILITY   |   READ-ONLY DIAGNOSTICS   |   HONEST HUMAN-SUPERVISED AGENCY</text>
-
-  <!-- Bottom subtle wave -->
-  <path d="M 0 198 Q 300 182 600 198 T 1200 198 L 1200 220 L 0 220 Z" fill="#0f172a" fill-opacity="0.35">
-    <animate attributeName="d" dur="8s" repeatCount="indefinite"
-      values="M 0 198 Q 300 182 600 198 T 1200 198 L 1200 220 L 0 220 Z;
-              M 0 202 Q 300 214 600 196 T 1200 202 L 1200 220 L 0 220 Z;
-              M 0 198 Q 300 182 600 198 T 1200 198 L 1200 220 L 0 220 Z"/>
-  </path>
+  <!-- Minimal bottom status line -->
+  <g font-family="Consolas, 'SFMono-Regular', Menlo, monospace" font-size="10.2" letter-spacing="1.6">
+    <text x="300" y="256" text-anchor="middle" fill="#6ee7b7">DUAL-PATH ARCHITECTURE</text>
+    <circle cx="430" cy="252.5" r="2" fill="#475569"/>
+    <text x="600" y="256" text-anchor="middle" fill="#a5b4fc">WINDOWS DPAPI ENCRYPTED</text>
+    <circle cx="770" cy="252.5" r="2" fill="#475569"/>
+    <text x="900" y="256" text-anchor="middle" fill="#5eead4">ZERO-LLM DIAGNOSTICS</text>
+  </g>
 </svg>

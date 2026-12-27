@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="MIT License Certificate for AURA">
+  <defs>
+    <linearGradient id="certBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="certAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#2dd4bf" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="14" fill="url(#certBg)"/>
+  <rect x="14" y="14" width="1172" height="292" rx="10" fill="none" stroke="#475569" stroke-width="1.2"/>
+  <rect x="22" y="22" width="1156" height="276" rx="7" fill="none" stroke="#cbd5e1" stroke-opacity="0.2" stroke-width="0.8"/>
+
+  <!-- Header -->
+  <text x="600" y="60" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="600" letter-spacing="3.5" fill="#5eead4">
+    OPEN SOURCE SOFTWARE GRANT  /  OSI APPROVED
+  </text>
+  <text x="600" y="102" text-anchor="middle" font-family="Georgia, 'Palatino Linotype', Palatino, serif" font-size="38" font-weight="700" letter-spacing="5" fill="#f8fafc">
+    MIT LICENSE
+  </text>
+  <rect x="360" y="116" width="480" height="1.5" fill="url(#certAccent)"/>
+
+  <!-- Copyright holders -->
+  <text x="600" y="146" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="500" fill="#cbd5e1">
+    Copyright (c) 2026  ·  Soham Haridas Gaikwad (2024800030)  ·  Sanika Gangane (2024800031)  ·  Rutuja Kadam (2024800051)
+  </text>
+  <text x="600" y="168" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#94a3b8">
+    Department of Computer Science &amp; Engineering, Sardar Patel Institute of Technology (S.P.I.T.), Mumbai, India
+  </text>
+
+  <!-- Three summary columns -->
+  <g transform="translate(80, 192)">
+    <rect width="320" height="84" rx="7" fill="#1e293b" fill-opacity="0.55" stroke="#10b981" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="160" y="25" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="2" fill="#6ee7b7">PERMISSIONS</text>
+    <text x="160" y="47" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#e2e8f0">Commercial use  ·  Modification</text>
+    <text x="160" y="66" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#e2e8f0">Distribution  ·  Private use</text>
+  </g>
+
+  <g transform="translate(440, 192)">
+    <rect width="320" height="84" rx="7" fill="#1e293b" fill-opacity="0.55" stroke="#6366f1" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="160" y="25" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="2" fill="#a5b4fc">CONDITIONS</text>
+    <text x="160" y="47" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#e2e8f0">Preserve original copyright notice</text>
+    <text x="160" y="66" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#e2e8f0">Include full MIT license text</text>
+  </g>
+
+  <g transform="translate(800, 192)">
+    <rect width="320" height="84" rx="7" fill="#1e293b" fill-opacity="0.55" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1"/>
+    <text x="160" y="25" text-anchor="middle" font-family="Consolas, monospace" font-size="10.5" font-weight="700" letter-spacing="2" fill="#fcd34d">LIMITATIONS</text>
+    <text x="160" y="47" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#e2e8f0">Provided "as is" without warranty</text>
+    <text x="160" y="66" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#e2e8f0">No liability assumed by authors</text>
+  </g>
+</svg>

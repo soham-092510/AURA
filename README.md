@@ -27,6 +27,12 @@
 ---
 
 <p align="center">
+  <img src="docs/diagrams/readme_metrics_strip.svg" alt="AURA Verified Engineering Metrics" width="100%" />
+</p>
+
+<br/>
+
+<p align="center">
   <img src="docs/diagrams/aura_architecture_hero.jpg" alt="AURA Conceptual Architecture Hero" width="96%" />
 </p>
 
@@ -104,7 +110,7 @@ AURA strictly distinguishes what is **implemented and tested** from what remains
 | Direct Live Email OAuth Integration | Roadmap | Honestly reports no email account connected |
 | External Repo Cloning (Freefall, openSkydive, HCU, agent-desktop) | Blocked in Sandbox | Outbound `git` TLS hit `SEC_E_UNTRUSTED_ROOT` |
 
----
+<p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
 
 ## Live Application Screenshots
 
@@ -149,7 +155,7 @@ All screenshots below are live captures from the running AURA application at `ht
   </tr>
 </table>
 
----
+<p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
 
 ## System Architecture
 
@@ -173,7 +179,7 @@ flowchart LR
 > [!NOTE]
 > **How a request moves through AURA:** Priority `STOP` commands never wait for any model. Hardware, Wi-Fi, ISP, Bluetooth, SSD, battery, RAM, math, and code checks run directly through the deterministic tool path. Open-ended prompts route through enabled healthy LLM plugins with structured HTTP error reporting and fallback disclosure.
 
----
+<p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
 
 ## Software Engineering Diagrams
 
@@ -219,7 +225,7 @@ Enforces strict separation between action execution (`ACTION_COMPLETED`), unreso
 
 ![Task Verification State Machine](docs/diagrams/verification_state_machine.png)
 
----
+<p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
 
 ## Complete Folder and File Guide
 
@@ -395,7 +401,7 @@ Every folder and every source file in the repository is documented below in plai
 
 </details>
 
----
+<p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
 
 ## Documentation and Research Paper Suite
 
@@ -503,11 +509,44 @@ npm run build
 
 ---
 
+<p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
+
 ## License
 
-This project is released under the **MIT License**. See [LICENSE](LICENSE) for full terms.
+<p align="center">
+  <img src="docs/diagrams/license_card.svg" alt="MIT License Certificate for AURA" width="100%" />
+</p>
 
-Copyright (c) 2026 Soham Haridas Gaikwad (2024800030), Sanika Gangane (2024800031), and Rutuja Kadam (2024800051).
+This project is released under the **MIT License** (OSI-approved). The canonical plain-text license file is located at [LICENSE](LICENSE) so GitHub and automated tooling automatically detect and classify the repository.
+
+<details>
+<summary><strong>View Full MIT License Text</strong></summary>
+
+```text
+MIT License
+
+Copyright (c) 2026 Soham Haridas Gaikwad (2024800030), Sanika Gangane (2024800031), and Rutuja Kadam (2024800051)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+</details>
 
 <br/>
 
