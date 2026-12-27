@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="AURA — Autonomous Universal Reasoning and Action">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a">
+        <animate attributeName="stop-color" values="#0f172a;#1e1b4b;#0f172a" dur="10s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="50%" stop-color="#1e293b">
+        <animate attributeName="stop-color" values="#1e293b;#1e3a8a;#115e59;#1e293b" dur="12s" repeatCount="indefinite"/>
+      </stop>
+      <stop offset="100%" stop-color="#0f766e">
+        <animate attributeName="stop-color" values="#0f766e;#4338ca;#0f766e" dur="10s" repeatCount="indefinite"/>
+      </stop>
+    </linearGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#818cf8" stop-opacity="1"/>
+      <stop offset="65%" stop-color="#2dd4bf" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.38"/>
+      <stop offset="60%" stop-color="#2dd4bf" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#94a3b8" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="220" rx="18" fill="url(#bgGrad)"/>
+  <rect width="1200" height="220" rx="18" fill="url(#grid)"/>
+
+  <!-- Soft ambient pulsing halo -->
+  <circle cx="600" cy="110" r="170" fill="url(#orbGlow)">
+    <animate attributeName="r" values="155;190;155" dur="6s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Animated circuit pulse nodes -->
+  <g stroke="#64748b" stroke-opacity="0.35" stroke-width="1.2" fill="none">
+    <path d="M 60 155 L 180 155 L 220 115 L 330 115"/>
+    <path d="M 1140 65 L 1020 65 L 980 105 L 870 105"/>
+    <path d="M 90 70 L 210 70 L 250 100"/>
+    <path d="M 1110 155 L 990 155 L 950 125"/>
+  </g>
+  <circle cx="330" cy="115" r="3.5" fill="#2dd4bf">
+    <animate attributeName="opacity" values="0.3;1;0.3" dur="3s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="870" cy="105" r="3.5" fill="#818cf8">
+    <animate attributeName="opacity" values="1;0.3;1" dur="3.4s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="180" cy="155" r="3" fill="#38bdf8">
+    <animate attributeName="opacity" values="0.2;0.95;0.2" dur="4s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="1020" cy="65" r="3" fill="#2dd4bf">
+    <animate attributeName="opacity" values="0.9;0.2;0.9" dur="3.8s" repeatCount="indefinite"/>
+  </circle>
+
+  <!-- Center crisp title -->
+  <text x="600" y="96" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif" font-size="62" font-weight="800" letter-spacing="14" fill="#f8fafc">AURA</text>
+
+  <!-- Shimmer divider -->
+  <rect x="330" y="112" width="540" height="2.5" rx="2" fill="url(#accentLine)"/>
+
+  <text x="600" y="146" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif" font-size="18" font-weight="500" letter-spacing="3.5" fill="#cbd5e1">AUTONOMOUS UNIVERSAL REASONING &amp; ACTION</text>
+  <text x="600" y="176" text-anchor="middle" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif" font-size="12.5" font-weight="500" letter-spacing="1.4" fill="#94a3b8">LOCAL-FIRST AI RELIABILITY   |   READ-ONLY DIAGNOSTICS   |   HONEST HUMAN-SUPERVISED AGENCY</text>
+
+  <!-- Bottom subtle wave -->
+  <path d="M 0 198 Q 300 182 600 198 T 1200 198 L 1200 220 L 0 220 Z" fill="#0f172a" fill-opacity="0.35">
+    <animate attributeName="d" dur="8s" repeatCount="indefinite"
+      values="M 0 198 Q 300 182 600 198 T 1200 198 L 1200 220 L 0 220 Z;
+              M 0 202 Q 300 214 600 196 T 1200 202 L 1200 220 L 0 220 Z;
+              M 0 198 Q 300 182 600 198 T 1200 198 L 1200 220 L 0 220 Z"/>
+  </path>
+</svg>

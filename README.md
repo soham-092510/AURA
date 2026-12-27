@@ -1,18 +1,37 @@
-# AURA — Autonomous Universal Reasoning & Action
+<div align="center">
 
-**A Local-First, Model-Independent Platform for AI Reliability Verification, Read-Only System Diagnostics, and Honest Human-Supervised Agency**
+<img src="docs/diagrams/readme_header.svg" alt="AURA — Autonomous Universal Reasoning & Action" width="100%" />
 
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10.11-blue.svg)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-TypeScript-61dafb.svg)](https://react.dev/)
-[![MCP](https://img.shields.io/badge/MCP-JSON--RPC%202.0-4f46e5.svg)](https://modelcontextprotocol.io/)
-[![Tests](https://img.shields.io/badge/Pytest-64%20Passed-16a34a.svg)](#verification-and-benchmark-results)
-[![Lint](https://img.shields.io/badge/Ruff-All%20Checks%20Passed-16a34a.svg)](#verification-and-benchmark-results)
-[![License: MIT](https://img.shields.io/badge/License-MIT-slate.svg)](LICENSE)
+<br/><br/>
+
+[![Python](https://img.shields.io/badge/Python-3.10.11-1d4ed8?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-0f766e?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-TypeScript-334155?style=for-the-badge&logo=react&logoColor=61dafb)](https://react.dev/)
+[![MCP](https://img.shields.io/badge/MCP-JSON--RPC%202.0-4338ca?style=for-the-badge)](https://modelcontextprotocol.io/)
+[![Tests](https://img.shields.io/badge/Pytest-64%20Passed-15803d?style=for-the-badge)](#verification-and-benchmark-results)
+[![Ruff](https://img.shields.io/badge/Ruff-Clean-15803d?style=for-the-badge)](#verification-and-benchmark-results)
+[![License](https://img.shields.io/badge/License-MIT-0f172a?style=for-the-badge)](LICENSE)
+
+<br/>
+
+**[Overview](#executive-summary)** &nbsp;|&nbsp;
+**[Screenshots](#live-application-screenshots)** &nbsp;|&nbsp;
+**[Architecture](#system-architecture)** &nbsp;|&nbsp;
+**[Diagrams](#software-engineering-diagrams)** &nbsp;|&nbsp;
+**[File Guide](#complete-folder-and-file-guide)** &nbsp;|&nbsp;
+**[Research Paper](#documentation-and-research-paper-suite)** &nbsp;|&nbsp;
+**[Quick Start](#quick-start-guide)**
+
+</div>
 
 ---
 
-![AURA Conceptual Architecture Hero](docs/diagrams/aura_architecture_hero.jpg)
+<p align="center">
+  <img src="docs/diagrams/aura_architecture_hero.jpg" alt="AURA Conceptual Architecture Hero" width="96%" />
+</p>
+
+> [!IMPORTANT]
+> **Core Reliability Guarantee:** AURA separates the optional LLM reasoning path from its independent deterministic diagnostic engine. Hardware checks (camera, Wi-Fi, Bluetooth, SMART, battery, GPU) continue working even when every cloud and local AI model is turned `OFF`, and AURA never reports a problem as fixed solely because an application opened.
 
 ---
 
@@ -89,37 +108,46 @@ AURA strictly distinguishes what is **implemented and tested** from what remains
 
 ## Live Application Screenshots
 
-All screenshots below are real captures from the running AURA application at `http://127.0.0.1:5173`.
+All screenshots below are live captures from the running AURA application at `http://127.0.0.1:5173`.
 
-### 1. One-Chat Workspace (Default Light + Glassmorphism + Aurora)
-Central conversational interface featuring the animated `AuraOrb`, ChatGPT-style persistent sidebar (New chat, search, rename, delete), voice controls, autonomy pill, and quick starter prompts.
-
-![AURA One-Chat Home Screen](docs/screenshots/01_home_one_chat.png)
-
-### 2. Camera Error 45 Diagnosis & Evidence-Ranked Option Matrix
-Live Windows PnP diagnostics detecting `HP Wide Vision HD Camera` with `Problem: 45` (`Present: false`), comparing repair options by risk, reversibility, time, and cost without blindly recommending driver reinstalls.
-
-![Camera Error 45 Diagnosis and Comparing Options](docs/screenshots/02_camera_error45_comparison.png)
-
-### 3. Honest Camera Follow-Up & Inline Approval Card
-Demonstrates context-aware follow-up handling: explains the hardware limit of Error 45 honestly, avoids risky scripts, and requests explicit permission via an inline `ApprovalCard` before opening Device Manager and Camera Settings.
-
-![Honest Error 45 Follow-Up and Approval Card](docs/screenshots/03_camera_approval_card.png)
-
-### 4. Instant STOP / 1.0-Second Safety Freeze Overlay
-Priority zero-LLM interruption overlay triggered by voice or typed `"STOP"` command, freezing execution immediately until the user clicks **Resume**.
-
-![Instant Freeze Safety Overlay](docs/screenshots/04_freeze_interrupt_overlay.png)
-
-### 5. AI Models & API Key Plugins Modal (DPAPI-Secured)
-Unified modal listing all six providers (`Ollama`, `OpenAI`, `Anthropic Claude`, `Google Gemini`, `OpenRouter`, and `Custom OpenAI-Compatible`) with official **Get API key** links, `ON`/`OFF` plugin toggles, Windows DPAPI security banner, model/role pickers, and live 4-stage generation testing.
-
-![AI Models and API Key Plugins Modal](docs/screenshots/05_models_keys_plugins.png)
-
-### 6. Theme Studio (3 Appearances x 8 Design Styles x 10 Colour Palettes)
-Live theme customization studio allowing instant preview of `Glassmorphism`, `Claymorphism`, `Neumorphism`, `Brutalism`, `Bento Grid`, `Skeuomorphism`, `Liquid Glass`, and `Spatial UI` in both light and dark appearances.
-
-![AURA Theme Studio Modal](docs/screenshots/06_theme_studio.png)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><strong>1. One-Chat Workspace (Aurora Glassmorphism)</strong></p>
+      <img src="docs/screenshots/01_home_one_chat.png" alt="AURA One-Chat Home Screen" width="100%" />
+      <p><sub>Animated <code>AuraOrb</code>, persistent ChatGPT-style history sidebar, voice controls, autonomy pill, and starter prompts.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><strong>2. Camera Error 45 Diagnosis &amp; Option Matrix</strong></p>
+      <img src="docs/screenshots/02_camera_error45_comparison.png" alt="Camera Error 45 Diagnosis and Comparing Options" width="100%" />
+      <p><sub>Live PnP detection of <code>Problem: 45</code> (<code>Present: false</code>) with risk, reversibility, time, and cost comparison.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><strong>3. Honest Follow-Up &amp; Inline Approval Card</strong></p>
+      <img src="docs/screenshots/03_camera_approval_card.png" alt="Honest Error 45 Follow-Up and Approval Card" width="100%" />
+      <p><sub>Explains the hardware limit honestly and requests explicit user approval before opening Device Manager and Camera Settings.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><strong>4. Instant STOP / 1.0-Second Safety Freeze Overlay</strong></p>
+      <img src="docs/screenshots/04_freeze_interrupt_overlay.png" alt="Instant Freeze Safety Overlay" width="100%" />
+      <p><sub>Priority zero-LLM interruption overlay triggered by voice or typed <code>STOP</code>, pausing execution until resumed.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <p align="center"><strong>5. AI Models &amp; API Key Plugins (Windows DPAPI)</strong></p>
+      <img src="docs/screenshots/05_models_keys_plugins.png" alt="AI Models and API Key Plugins Modal" width="100%" />
+      <p><sub>Six swappable LLM plugins with official key links, <code>ON</code>/<code>OFF</code> toggles, DPAPI encryption banner, and 4-stage live test.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <p align="center"><strong>6. Theme Studio (240 Combinations)</strong></p>
+      <img src="docs/screenshots/06_theme_studio.png" alt="AURA Theme Studio Modal" width="100%" />
+      <p><sub>Instant live preview across 3 appearances, 8 design styles, 10 colour palettes, motion intensity, and layout density.</sub></p>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -129,13 +157,21 @@ AURA separates concerns across five distinct planes so that AI reasoning failure
 
 ![AURA Five-Plane System Architecture](docs/diagrams/system_architecture.png)
 
-**How a request moves through AURA:**
-1. The user types or speaks a request in the **One-Chat Web App** (or an external host calls the **MCP stdio server**).
-2. **FastAPI** validates the request, attaches an `X-Request-ID`, and passes it to **`AuraHeadAgent`**.
-3. **`AuraInterruptManager`** intercepts `"STOP"` / `"Pause"` / autonomy commands immediately with **zero LLM wait**.
-4. **Intent & Follow-Up Routing** sends hardware, system, math, code, and status queries straight to the **Independent Deterministic Tool Path** (zero LLM needed).
-5. Open-ended questions route through **`ProviderPluginManager`** (using DPAPI-encrypted keys, bounded retries on transient failures, and automatic fallback across enabled healthy providers).
-6. Any consequential action pauses at an **`ApprovalCard`**. After approval and execution, **Objective Verification** checks the real target outcome rather than assuming success.
+```mermaid
+flowchart LR
+    U["User (Text / Voice)"] --> I["Interrupt & Intent Router"]
+    I -- "STOP / Freeze" --> F["Zero-LLM 1.0s Freeze"]
+    I -- "Diagnostics / Math / Code" --> T["Deterministic Tool Path"]
+    I -- "Open-Ended Query" --> P["Provider Plugin Manager"]
+    P --> G["DPAPI Vault + 4-Stage Test"]
+    P -- "HTTP 404/429/Timeout" --> FB["Healthy Fallback Provider"]
+    T --> A["Approval Gate (P0-P5)"]
+    A --> V["Objective Re-Verification"]
+    V --> R["Honest Status + Evidence Report"]
+```
+
+> [!NOTE]
+> **How a request moves through AURA:** Priority `STOP` commands never wait for any model. Hardware, Wi-Fi, ISP, Bluetooth, SSD, battery, RAM, math, and code checks run directly through the deterministic tool path. Open-ended prompts route through enabled healthy LLM plugins with structured HTTP error reporting and fallback disclosure.
 
 ---
 
@@ -187,9 +223,10 @@ Enforces strict separation between action execution (`ACTION_COMPLETED`), unreso
 
 ## Complete Folder and File Guide
 
-Below is a clear, plain-English explanation of **every folder and every source file** in the repository.
+Every folder and every source file in the repository is documented below in plain English. Click each section to expand.
 
-### Root Directory
+<details open>
+<summary><strong>Root Directory</strong></summary>
 
 | File / Folder | Importance and Purpose |
 |---|---|
@@ -201,7 +238,10 @@ Below is a clear, plain-English explanation of **every folder and every source f
 | `AURA_Project_Blueprint.pdf` | Reference project planning specification PDF kept intact at repository root. |
 | `AURA — Complete Universal Problem Classification & Architecture Guide.pdf` | Reference universal taxonomy and architecture guide PDF kept intact at repository root. |
 
-### `aura_core/` — Core Platform Intelligence (Python)
+</details>
+
+<details>
+<summary><strong><code>aura_core/</code> — Core Platform Intelligence (Python)</strong></summary>
 
 | File | Importance and Purpose |
 |---|---|
@@ -284,7 +324,10 @@ Below is a clear, plain-English explanation of **every folder and every source f
 | `taxonomy/ontology.py` | Universal 32-domain problem ontology and 17 root-cause categories with keyword classifier. |
 | `observability/logging.py` | Structured JSON logging setup with secret-safe formatting. |
 
-### `services/` — API Server & MCP Integration
+</details>
+
+<details>
+<summary><strong><code>services/</code> — API Server and MCP Integration</strong></summary>
 
 | File | Importance and Purpose |
 |---|---|
@@ -300,7 +343,10 @@ Below is a clear, plain-English explanation of **every folder and every source f
 | `services/api/routes/health.py` | Liveness/readiness health probe, model catalog, privacy policy, and audit log endpoints. |
 | `services/mcp/server.py` | Standalone stdio JSON-RPC 2.0 MCP server exposing 8 read-only verification and diagnostic tools to external LLM hosts. |
 
-### `apps/web/` — Frontend Application (React + TypeScript + Vite)
+</details>
+
+<details>
+<summary><strong><code>apps/web/</code> — Frontend Application (React + TypeScript + Vite)</strong></summary>
 
 | File | Importance and Purpose |
 |---|---|
@@ -322,7 +368,10 @@ Below is a clear, plain-English explanation of **every folder and every source f
 | `src/components/ThemeStudioView.tsx` | Interactive appearance, design style, palette, motion, and density studio. |
 | `src/components/*View.tsx`, `Sidebar.tsx`, `VerdictBadge.tsx` | Earlier multi-tab workbench views (`DashboardView`, `VerifyView`, `DiagnosticsView`, `CodeAgentAuditView`, `MachinaView`, `ChatView`, `DocumentsView`, `HistoryView`, `TaxonomyView`, `BenchmarksView`, `SettingsView`) retained cleanly as reusable components. |
 
-### `tests/`, `evaluation/`, `scripts/`, `docs/`, `Documents/`, `research_references/`, `third_party/`
+</details>
+
+<details>
+<summary><strong><code>tests/</code>, <code>evaluation/</code>, <code>scripts/</code>, <code>docs/</code>, <code>Documents/</code>, <code>research_references/</code>, <code>third_party/</code></strong></summary>
 
 | Folder / File | Importance and Purpose |
 |---|---|
@@ -343,6 +392,8 @@ Below is a clear, plain-English explanation of **every folder and every source f
 | `Documents/` | Academic deliverables mirroring the reference format: SRS, RMMM Risk Mitigation Plan, Architecture & Diagrams guide, CSV Research Comparison, and IEEE Conference Paper (`.md` and `.tex`). |
 | `research_references/` | Annotated bibliography (`README.md`), IEEE `References.txt`, BibTeX `References.bib`, and `COMPARISON_MATRIX.md`. |
 | `third_party/THIRD_PARTY_EVALUATION.md` | Honest record explaining why external GitHub repositories could not be cloned in the sandbox (`SEC_E_UNTRUSTED_ROOT`); zero external code copied. |
+
+</details>
 
 ---
 
@@ -457,3 +508,9 @@ npm run build
 This project is released under the **MIT License**. See [LICENSE](LICENSE) for full terms.
 
 Copyright (c) 2026 Soham Haridas Gaikwad (2024800030), Sanika Gangane (2024800031), and Rutuja Kadam (2024800051).
+
+<br/>
+
+<div align="center">
+  <img src="docs/diagrams/readme_footer.svg" alt="AURA Team Footer — S.P.I.T. CSE Mumbai" width="100%" />
+</div>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 90" width="1200" height="90" role="img" aria-label="AURA Footer">
+  <defs>
+    <linearGradient id="footGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="90" rx="14" fill="url(#footGrad)"/>
+  <rect x="200" y="14" width="800" height="1.5" fill="url(#lineGrad)"/>
+  <text x="600" y="46" text-anchor="middle" font-family="Segoe UI, -apple-system, Roboto, Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2" fill="#e2e8f0">
+    Department of Computer Science &amp; Engineering  |  Sardar Patel Institute of Technology (S.P.I.T.), Mumbai
+  </text>
+  <text x="600" y="68" text-anchor="middle" font-family="Segoe UI, -apple-system, Roboto, Arial, sans-serif" font-size="11.5" letter-spacing="0.8" fill="#94a3b8">
+    Soham Haridas Gaikwad (2024800030)  |  Sanika Gangane (2024800031)  |  Rutuja Kadam (2024800051)  |  MIT License
+  </text>
+</svg>
