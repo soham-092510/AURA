@@ -1,0 +1,39 @@
+[1] P. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," in Proc. Advances in Neural Information Processing Systems (NeurIPS), vol. 33, pp. 9459-9474, 2020.
+
+[2] S. Min et al., "FActScore: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation," in Proc. Conf. Empirical Methods in Natural Language Processing (EMNLP), pp. 12076-12100, 2023.
+
+[3] P. Manakul, A. Liusie, and M. J. F. Gales, "SelfCheckGPT: Zero-Resource Black-Box Hallucination Detection for Generative Large Language Models," in Proc. EMNLP, pp. 9004-9017, 2023.
+
+[4] Z. Ji et al., "Survey of Hallucination in Natural Language Generation," ACM Computing Surveys, vol. 55, no. 12, pp. 1-38, 2023.
+
+[5] L. Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena," in Proc. NeurIPS Datasets and Benchmarks Track, vol. 36, 2023.
+
+[6] S. Yao et al., "ReAct: Synergizing Reasoning and Acting in Language Models," in Proc. Int. Conf. Learning Representations (ICLR), 2023.
+
+[7] T. Schick et al., "Toolformer: Language Models Can Teach Themselves to Use Tools," in Proc. NeurIPS, vol. 36, 2023.
+
+[8] K. Greshake et al., "Not What You've Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection," in Proc. 16th ACM Workshop on Artificial Intelligence and Security (AISec), pp. 79-90, 2023.
+
+[9] OWASP Foundation, "OWASP Top 10 for Large Language Model Applications," v2.0, 2025. [Online]. Available: https://owasp.org/www-project-top-10-for-large-language-model-applications/
+
+[10] Anthropic, "Model Context Protocol (MCP) Specification," 2024. [Online]. Available: https://modelcontextprotocol.io/
+
+[11] Microsoft Corporation, "Hybrid Computer Use (HCU) MCP Server," GitHub Repository, MIT License. [Online]. Available: https://github.com/microsoft/Hybrid-Computer-Use
+
+[12] Vercel Labs, "agent-desktop: Native Accessibility Computer-Use CLI," GitHub Repository, Apache 2.0 License. [Online]. Available: https://github.com/vercel-labs/agent-desktop
+
+[13] ThinkFlowLab, "openSkydive: Open-Source Desktop Agent," GitHub Repository, Apache 2.0 License. [Online]. Available: https://github.com/ThinkFlowLab/openSkydive
+
+[14] W. Boulanouar, "Freefall: Real-Time Voice-and-Screen Desktop Agent," GitHub Repository, MIT License. [Online]. Available: https://github.com/walidboulanouar/freefall
+
+[15] Simular AI, "Agent S: Open Agentic Framework for Computer Use," GitHub Repository, Apache 2.0 License. [Online]. Available: https://github.com/simular-ai/Agent-S
+
+[16] Microsoft Corporation, "Device Manager Error Messages — Code 45 (CM_PROB_PHANTOM)," Microsoft Learn Documentation. [Online]. Available: https://learn.microsoft.com/en-us/windows-hardware/drivers/install/cm-prob-phantom
+
+[17] Microsoft Corporation, "CryptProtectData function (dpapi.h) — Windows Data Protection API," Microsoft Learn Documentation. [Online]. Available: https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata
+
+[18] Google AI for Developers, "Gemini API Documentation — generateContent & Models Reference," 2026. [Online]. Available: https://ai.google.dev/gemini-api/docs
+
+[19] ISO/IEC 21031:2024, "Information Technology — Software Carbon Intensity (SCI) Specification," International Organization for Standardization, 2024.
+
+[20] IEEE Computer Society, "IEEE Recommended Practice for Software Requirements Specifications," IEEE Std 830-1998.

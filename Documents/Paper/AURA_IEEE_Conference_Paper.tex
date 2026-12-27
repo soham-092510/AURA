@@ -1,0 +1,92 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage[hidelinks,colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+\graphicspath{{../../docs/diagrams/}{../../docs/screenshots/}}
+
+\begin{document}
+
+\title{AURA: A Dual-Path, Model-Independent Platform for AI Reliability Verification, Read-Only System Diagnostics, and Honest Human-Supervised Agency}
+
+\author{
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}ccc}
+\textbf{Soham Haridas Gaikwad} & \textbf{Sanika Gangane} & \textbf{Rutuja Kadam} \\
+\textit{\small Team Leader (UID: 2024800030)} & \textit{\small UID: 2024800031} & \textit{\small UID: 2024800051}
+\end{tabular*}\\[0.6em]
+\textit{\small Department of Computer Science \& Engineering, Bharatiya Vidya Bhavan's Sardar Patel Institute of Technology (S.P.I.T.),}\\
+\textit{\small Autonomous Institute Affiliated to University of Mumbai, Mumbai, Maharashtra, India}
+}
+
+\maketitle
+
+\begin{abstract}
+Large Language Models (LLMs) and agentic assistants increasingly mediate software engineering, knowledge synthesis, and end-user troubleshooting. Yet existing deployments suffer from three recurring reliability failures: (1) unsupported factual, mathematical, and citation hallucinations presented with undue confidence; (2) tight coupling between user-facing tools and a single cloud LLM, causing diagnostic workflows to fail when a model API errors or retires; and (3) false completion reporting, wherein an agent launches an application such as Windows Device Manager and declares a hardware fault resolved without re-checking device state. This paper presents AURA (Autonomous Universal Reasoning \& Action), a local-first, model-independent platform enforcing a strict dual-path architecture separating optional LLM reasoning from independent deterministic tools. Six interchangeable provider plugins (Ollama, OpenAI, Anthropic Claude, Google Gemini, OpenRouter, and custom OpenAI-compatible endpoints) are secured using Windows DPAPI encryption, header-based authentication (\texttt{x-goog-api-key}), structured HTTP error classification, bounded retries, and a four-stage live generation check that prohibits false ``Connected'' states. Experimental verification on an HP Victus 15-fa0xxx Windows 11 host demonstrates 64/64 passing automated tests, zero lint/type/build errors, live Gemini generation latency of 930--1,495~ms on \texttt{gemini-3.5-flash-lite} (after diagnosing a real HTTP 404 retirement error on \texttt{gemini-2.0-flash}), and honest \texttt{PARTIALLY\_RESOLVED} reporting when opening Device Manager fails to clear Windows Error 45 (\texttt{CM\_PROB\_PHANTOM}).
+\end{abstract}
+
+\begin{IEEEkeywords}
+AI Reliability, Claim Verification, Agentic Systems, Model Context Protocol (MCP), Local-First Privacy, Windows DPAPI, System Diagnostics, Objective Verification, Hybrid Model Gateway.
+\end{IEEEkeywords}
+
+\section{Introduction}
+General-purpose LLMs have expanded rapidly from conversational chat into coding, document analysis, and desktop troubleshooting. However, empirical studies document persistent hallucinations, fabricated citations, arithmetic errors, indirect prompt injection, and overconfidence \cite{lewis2020rag,min2023factscore,ji2023hallucination,greshake2023injection}. Meanwhile, emerging computer-use agents \cite{microsoft2025hcu,vercel2025agentdesktop,thinkflow2025openskydive,freefall2025,simular2025agents} prioritize UI automation while leaving three practical gaps unresolved on consumer laptops: fragile coupling to a single cloud model, opaque exception handling that collapses HTTP failures into generic errors, and conflation of app launches with verified problem resolution.
+
+AURA resolves these limitations through four contributions: (i) dual-path orchestration separating optional LLM reasoning from deterministic diagnostics; (ii) four-stage live provider testing backed by Windows DPAPI credential isolation \cite{mslearn_dpapi}; (iii) an honest objective-verification state machine distinguishing \texttt{ACTION\_COMPLETED}, \texttt{PARTIALLY\_RESOLVED}, and \texttt{RESOLVED\_VERIFIED}; and (iv) a unified one-chat web interface paired with an 8-tool MCP stdio JSON-RPC 2.0 server \cite{anthropic2024mcp}.
+
+\section{System Architecture \& Formal Model}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{system_architecture.png}
+\caption{Five-plane dual-path system architecture of AURA v0.1.}
+\label{fig:arch}
+\end{figure*}
+
+As illustrated in Fig.~\ref{fig:arch}, AURA isolates presentation, API routing/security, Head Agent orchestration, dual execution engines, and persistence (SQLite \texttt{aura.db} plus a separate DPAPI vault). Given an answer $A$ and evidence set $E$, each atomic claim $c_i$ receives a verdict $v(c_i) \in \{\text{SUPPORTED}, \text{CONTRADICTED}, \text{INSUFFICIENT\_EVIDENCE}, \text{CONTEXT\_CONFLICT}, \text{UNVERIFIABLE}, \text{NOT\_APPLICABLE}\}$. Absence of contradiction never implies truth:
+\begin{equation}
+v(c_i) = \text{INSUFFICIENT\_EVIDENCE} \iff \text{support}(c_i,E)=\emptyset \land \text{contradict}(c_i,E)=\emptyset
+\end{equation}
+
+For approved tasks $T$ with action execution indicator $\mathrm{exec}(S)\in\{0,1\}$ and independent objective check $\mathrm{verify}(\tau)\in\{0,1\}$:
+\begin{equation}
+\mathrm{status}(T)=
+\begin{cases}
+\mathrm{FAILED}, & \mathrm{exec}(S)=0,\\
+\mathrm{PARTIALLY\_RESOLVED}, & \mathrm{exec}(S)=1 \land \mathrm{verify}(\tau)=0,\\
+\mathrm{RESOLVED\_VERIFIED}, & \mathrm{exec}(S)=1 \land \mathrm{verify}(\tau)=1.
+\end{cases}
+\end{equation}
+
+Optional NVIDIA GPU power measurements follow ISO/IEC 21031 (SCI) estimation semantics \cite{iso21031} and are explicitly flagged as estimates for GPU draw alone.
+
+\section{Experimental Results}
+On an HP Victus 15-fa0xxx (Windows 11 Build 26200, i5-12450H, 15.68~GB RAM, RTX~3050 4~GB VRAM):
+\begin{table}[h]
+\centering
+\caption{Live Gemini Generation Probe (Redacted DPAPI Key)}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Model} & \textbf{HTTP / Result} & \textbf{Latency} \\
+\midrule
+\texttt{gemini-2.0-flash} & 404 NOT\_FOUND (retired) & -- \\
+\texttt{gemini-2.5-flash} & 404 NOT\_FOUND (deprecated) & -- \\
+\texttt{gemini-3.1-flash-lite} & 200 OK (\texttt{'OK'}) & 991~ms \\
+\texttt{gemini-3.5-flash-lite} & 200 OK (\texttt{'OK'}) & 930--1,495~ms \\
+\texttt{gemini-3.5-flash} & 200 OK (\texttt{'OK'}) & 8,813~ms \\
+\texttt{gemini-3.8-flash} & ReadTimeout ($>$20~s) & Timeout \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Automated verification passed 64/64 tests (\texttt{pytest}), zero \texttt{ruff} issues, clean TypeScript/Vite build (\texttt{434.59 kB} JS), and 40/40 exact match on the handcrafted seed reliability benchmark (explicitly disclosed as a small seed set). End-to-end REST testing verified live Gemini DNS explanation in 1,347.3~ms and honest \texttt{PARTIALLY\_RESOLVED} reporting on live HP Wide Vision HD Camera Error~45 (\texttt{CM\_PROB\_PHANTOM}) \cite{mslearn_code45}.
+
+\section{Limitations \& Conclusion}
+Cross-platform execution is currently verified on Windows only (macOS/Linux adapters are stubs). Outbound sandbox TLS (\texttt{SEC\_E\_UNTRUSTED\_ROOT}) blocked direct cloning of external reference repositories. Native system-tray packaging and consent-gated neural voice cloning remain planned future work. Overall, AURA v0.1 demonstrates how separating reasoning from deterministic tools, validating real generation, isolating credentials, and enforcing objective post-action checks substantially improve practical AI reliability.
+
+\bibliographystyle{IEEEtran}
+\bibliography{../../research_references/References}
+
+\end{document}
