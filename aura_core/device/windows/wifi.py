@@ -98,10 +98,19 @@ def collect_wifi_diagnostics() -> dict[str, Any]:
         "Select-Object InterfaceAlias,InterfaceDescription,"
         "@{N='IPv4Address';E={($_.IPv4Address | Select-Object -First 1).IPAddress}},"
         "@{N='Gateway';E={($_.IPv4DefaultGateway | Select-Object -First 1).NextHop}},"
-        "@{N='DNSServers';E={@($_.DNSServer.ServerAddresses | Select-Object -First 4)}} | "
-        "ConvertTo-Json -Compress"
+        "@{N='DNSServers';E={@($_.DNSServer | ForEach-Object { $_.ServerAddresses } | Where-Object { $_ } | Select-Object -First 4)}} | "
+        "ConvertTo-Json -Depth 3 -Compress"
     )
     ip_configs = as_list(ip_data) if ok_ip else []
+    for cfg_item in ip_configs:
+        dns_raw = cfg_item.get("DNSServers")
+        if isinstance(dns_raw, dict) and "value" in dns_raw:
+            val = dns_raw["value"]
+            cfg_item["DNSServers"] = val if isinstance(val, list) else [val]
+        elif isinstance(dns_raw, str):
+            cfg_item["DNSServers"] = [dns_raw]
+        elif not isinstance(dns_raw, list):
+            cfg_item["DNSServers"] = []
 
     ok_dhcp, dhcp_data, _ = run_readonly_powershell_json(
         "Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object { $_.IPEnabled -eq $true } | "

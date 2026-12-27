@@ -1204,8 +1204,11 @@ class AuraHeadAgent:
                 suggested_followups=["Check my Wi-Fi adapter details", "Check my Bluetooth"],
             )
 
-        # 9b. Deep Wi-Fi adapter / chipset / band / speed / signal / DNS diagnostics
-        elif re.search(r"\b(internet|wifi|wi-fi|network|dns|connection|slow web|chipset|adapter|gateway|dhcp)\b", lower):
+        # 9b. Deep Wi-Fi adapter / chipset / band / speed / signal / DNS diagnostics (skip pure "what is DNS?" questions)
+        elif re.search(r"\b(internet|wifi|wi-fi|network|dns|connection|slow web|chipset|adapter|gateway|dhcp)\b", lower) and not re.search(
+            r"\b(?:what\s+is|define|explain|meaning\s+of|how\s+does)\s+(?:a\s+|an\s+|the\s+)?(?:dns|wifi|wi-fi|internet|network|gateway|dhcp)\b",
+            lower,
+        ):
             st_wifi, wifi = self._run_step(
                 "diagnose_wifi",
                 "Inspected Wi-Fi adapter chipset, driver, band, signal, link speed, gateway & DNS",
