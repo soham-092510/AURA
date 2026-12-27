@@ -1,0 +1,707 @@
+/* AURA Multi-Theme Design System Engine
+ * Separates Appearance (light | dark) × Design Style (8 languages) × Colour Collection (10 palettes)
+ * Zero hardcoded single-theme overrides in components — everything resolves through --aura-* tokens.
+ */
+
+/* -------------------------------------------------------------------------- */
+/* 1. Base Structural Defaults & Motion/Density Variables                      */
+/* -------------------------------------------------------------------------- */
+:root {
+  --aura-font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --aura-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --aura-radius: 18px;
+  --aura-radius-sm: 12px;
+  --aura-radius-pill: 9999px;
+  --aura-border-w: 1px;
+  --aura-blur: 0px;
+  --aura-pad: 1rem;
+  --aura-gap: 1rem;
+  --aura-perspective: none;
+  --aura-card-hover-transform: translateY(-2px);
+  --aura-motion-scale: 1;
+  --aura-orb-glow: 0.45;
+  --aura-heading-tracking: -0.025em;
+  --aura-heading-weight: 700;
+  --aura-text-transform: none;
+}
+
+[data-density="compact"] {
+  --aura-pad: 0.72rem;
+  --aura-gap: 0.72rem;
+}
+
+[data-motion="calm"] {
+  --aura-motion-scale: 0.5;
+}
+[data-motion="expressive"] {
+  --aura-motion-scale: 1.25;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 2. Ten Curated Colour Collections                                          */
+/* -------------------------------------------------------------------------- */
+[data-palette="aurora"] {
+  --p-1: #7c3aed; /* violet */
+  --p-2: #06b6d4; /* cyan */
+  --p-3: #ec4899; /* rose-pink */
+  --p-soft: rgba(124, 58, 237, 0.14);
+  --p-fg: #ffffff;
+  --p-orb-a: #a855f7;
+  --p-orb-b: #38bdf8;
+  --p-orb-c: #f472b6;
+}
+[data-palette="ocean"] {
+  --p-1: #0284c7;
+  --p-2: #14b8a6;
+  --p-3: #6366f1;
+  --p-soft: rgba(2, 132, 199, 0.14);
+  --p-fg: #ffffff;
+  --p-orb-a: #38bdf8;
+  --p-orb-b: #2dd4bf;
+  --p-orb-c: #818cf8;
+}
+[data-palette="sunset"] {
+  --p-1: #f97316;
+  --p-2: #f43f5e;
+  --p-3: #eab308;
+  --p-soft: rgba(249, 115, 22, 0.15);
+  --p-fg: #ffffff;
+  --p-orb-a: #fb923c;
+  --p-orb-b: #fb7185;
+  --p-orb-c: #facc15;
+}
+[data-palette="lavender"] {
+  --p-1: #8b5cf6;
+  --p-2: #c084fc;
+  --p-3: #38bdf8;
+  --p-soft: rgba(139, 92, 246, 0.15);
+  --p-fg: #ffffff;
+  --p-orb-a: #a78bfa;
+  --p-orb-b: #e879f9;
+  --p-orb-c: #7dd3fc;
+}
+[data-palette="emerald"] {
+  --p-1: #10b981;
+  --p-2: #06b6d4;
+  --p-3: #84cc16;
+  --p-soft: rgba(16, 185, 129, 0.14);
+  --p-fg: #052e1c;
+  --p-orb-a: #34d399;
+  --p-orb-b: #22d3ee;
+  --p-orb-c: #a3e635;
+}
+[data-palette="monochrome"] {
+  --p-1: #334155;
+  --p-2: #64748b;
+  --p-3: #0f172a;
+  --p-soft: rgba(100, 116, 139, 0.16);
+  --p-fg: #ffffff;
+  --p-orb-a: #94a3b8;
+  --p-orb-b: #e2e8f0;
+  --p-orb-c: #475569;
+}
+[data-appearance="dark"][data-palette="monochrome"] {
+  --p-1: #e2e8f0;
+  --p-2: #94a3b8;
+  --p-3: #64748b;
+  --p-fg: #0f172a;
+}
+[data-palette="midnight"] {
+  --p-1: #4f46e5;
+  --p-2: #2563eb;
+  --p-3: #a855f7;
+  --p-soft: rgba(79, 70, 229, 0.16);
+  --p-fg: #ffffff;
+  --p-orb-a: #818cf8;
+  --p-orb-b: #60a5fa;
+  --p-orb-c: #c084fc;
+}
+[data-palette="rosegold"] {
+  --p-1: #e11d74;
+  --p-2: #f59e0b;
+  --p-3: #fb7185;
+  --p-soft: rgba(225, 29, 116, 0.14);
+  --p-fg: #ffffff;
+  --p-orb-a: #fb7185;
+  --p-orb-b: #fbbf24;
+  --p-orb-c: #f9a8d4;
+}
+[data-palette="arctic"] {
+  --p-1: #0ea5e9;
+  --p-2: #67e8f9;
+  --p-3: #a5b4fc;
+  --p-soft: rgba(14, 165, 233, 0.14);
+  --p-fg: #042130;
+  --p-orb-a: #38bdf8;
+  --p-orb-b: #a5f3fc;
+  --p-orb-c: #c7d2fe;
+}
+[data-palette="cyberpunk"] {
+  --p-1: #d946ef;
+  --p-2: #06b6d4;
+  --p-3: #a3e635;
+  --p-soft: rgba(217, 70, 239, 0.18);
+  --p-fg: #ffffff;
+  --p-orb-a: #f0abfc;
+  --p-orb-b: #22d3ee;
+  --p-orb-c: #bef264;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 3. Appearance Foundations (Light & Dark)                                   */
+/* -------------------------------------------------------------------------- */
+[data-appearance="light"] {
+  color-scheme: light;
+  --aura-bg: #eef4fb;
+  --aura-surface: rgba(255, 255, 255, 0.88);
+  --aura-surface-2: rgba(244, 248, 255, 0.96);
+  --aura-sidebar-bg: rgba(255, 255, 255, 0.82);
+  --aura-well: rgba(226, 234, 246, 0.65);
+  --aura-border: rgba(15, 23, 42, 0.10);
+  --aura-border-strong: rgba(15, 23, 42, 0.22);
+  --aura-text: #0f172a;
+  --aura-text-soft: #334155;
+  --aura-muted: #526277;
+  --aura-subtle: #6b7d94;
+  --aura-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --aura-shadow-inset: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  --aura-badge-ok-bg: rgba(16, 185, 129, 0.14);
+  --aura-badge-ok-fg: #047857;
+  --aura-badge-ok-bd: rgba(16, 185, 129, 0.35);
+  --aura-badge-err-bg: rgba(244, 63, 94, 0.12);
+  --aura-badge-err-fg: #be123c;
+  --aura-badge-err-bd: rgba(244, 63, 94, 0.35);
+  --aura-badge-warn-bg: rgba(245, 158, 11, 0.16);
+  --aura-badge-warn-fg: #b45309;
+  --aura-badge-warn-bd: rgba(245, 158, 11, 0.38);
+  --aura-badge-info-bg: rgba(14, 165, 233, 0.14);
+  --aura-badge-info-fg: #0369a1;
+  --aura-badge-info-bd: rgba(14, 165, 233, 0.35);
+  --aura-badge-neu-bg: rgba(100, 116, 139, 0.12);
+  --aura-badge-neu-fg: #475569;
+  --aura-badge-neu-bd: rgba(100, 116, 139, 0.28);
+  --aura-badge-pur-bg: rgba(139, 92, 246, 0.13);
+  --aura-badge-pur-fg: #6d28d9;
+  --aura-badge-pur-bd: rgba(139, 92, 246, 0.35);
+  --aura-scroll: rgba(15, 23, 42, 0.18);
+  --aura-mesh-alpha: 0.26;
+}
+
+[data-appearance="dark"] {
+  color-scheme: dark;
+  --aura-bg: #0c1020;
+  --aura-surface: rgba(20, 26, 48, 0.78);
+  --aura-surface-2: rgba(27, 35, 62, 0.90);
+  --aura-sidebar-bg: rgba(15, 20, 38, 0.80);
+  --aura-well: rgba(9, 13, 25, 0.72);
+  --aura-border: rgba(255, 255, 255, 0.10);
+  --aura-border-strong: rgba(255, 255, 255, 0.22);
+  --aura-text: #f1f5fb;
+  --aura-text-soft: #cfd9ea;
+  --aura-muted: #98a9c4;
+  --aura-subtle: #7384a0;
+  --aura-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  --aura-shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+  --aura-badge-ok-bg: rgba(16, 185, 129, 0.16);
+  --aura-badge-ok-fg: #6ee7b7;
+  --aura-badge-ok-bd: rgba(16, 185, 129, 0.36);
+  --aura-badge-err-bg: rgba(244, 63, 94, 0.16);
+  --aura-badge-err-fg: #fda4af;
+  --aura-badge-err-bd: rgba(244, 63, 94, 0.38);
+  --aura-badge-warn-bg: rgba(245, 158, 11, 0.16);
+  --aura-badge-warn-fg: #fcd34d;
+  --aura-badge-warn-bd: rgba(245, 158, 11, 0.36);
+  --aura-badge-info-bg: rgba(56, 189, 248, 0.15);
+  --aura-badge-info-fg: #7dd3fc;
+  --aura-badge-info-bd: rgba(56, 189, 248, 0.36);
+  --aura-badge-neu-bg: rgba(148, 163, 184, 0.14);
+  --aura-badge-neu-fg: #cbd5e1;
+  --aura-badge-neu-bd: rgba(148, 163, 184, 0.30);
+  --aura-badge-pur-bg: rgba(167, 139, 250, 0.16);
+  --aura-badge-pur-fg: #c4b5fd;
+  --aura-badge-pur-bd: rgba(167, 139, 250, 0.36);
+  --aura-scroll: rgba(255, 255, 255, 0.18);
+  --aura-mesh-alpha: 0.34;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Eight Distinct Design Languages                                         */
+/* -------------------------------------------------------------------------- */
+
+/* A. GLASSMORPHISM — frosted translucent floating panels & luminous borders */
+[data-style="glassmorphism"] {
+  --aura-radius: 22px;
+  --aura-radius-sm: 14px;
+  --aura-blur: 22px;
+  --aura-border-w: 1px;
+}
+[data-appearance="light"][data-style="glassmorphism"] {
+  --aura-bg: #dff0ff;
+  --aura-surface: rgba(255, 255, 255, 0.56);
+  --aura-surface-2: rgba(255, 255, 255, 0.72);
+  --aura-sidebar-bg: rgba(255, 255, 255, 0.50);
+  --aura-well: rgba(255, 255, 255, 0.48);
+  --aura-border: rgba(255, 255, 255, 0.72);
+  --aura-border-strong: rgba(255, 255, 255, 0.92);
+  --aura-shadow: 0 18px 45px -16px rgba(30, 64, 120, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+[data-appearance="dark"][data-style="glassmorphism"] {
+  --aura-bg: #0c0e24;
+  --aura-surface: rgba(26, 30, 62, 0.46);
+  --aura-surface-2: rgba(34, 40, 78, 0.62);
+  --aura-sidebar-bg: rgba(18, 22, 48, 0.52);
+  --aura-well: rgba(10, 12, 28, 0.48);
+  --aura-border: rgba(255, 255, 255, 0.16);
+  --aura-border-strong: rgba(255, 255, 255, 0.30);
+  --aura-shadow: 0 22px 54px -20px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* B. CLAYMORPHISM — soft puffed 3D pastel surfaces & tactile rounded shadows */
+[data-style="claymorphism"] {
+  --aura-radius: 26px;
+  --aura-radius-sm: 18px;
+  --aura-blur: 6px;
+  --aura-border-w: 0px;
+}
+[data-appearance="light"][data-style="claymorphism"] {
+  --aura-bg: #efeafd;
+  --aura-surface: #fbf9ff;
+  --aura-surface-2: #f1ebff;
+  --aura-sidebar-bg: #e7dcff;
+  --aura-well: #ece6fa;
+  --aura-border: rgba(124, 58, 237, 0.12);
+  --aura-border-strong: rgba(124, 58, 237, 0.24);
+  --aura-shadow:
+    12px 14px 28px rgba(108, 92, 166, 0.18),
+    -6px -6px 18px rgba(255, 255, 255, 0.92),
+    inset 0 -5px 10px rgba(124, 58, 237, 0.08),
+    inset 0 4px 8px rgba(255, 255, 255, 0.95);
+  --aura-shadow-inset:
+    inset 4px 4px 10px rgba(110, 96, 165, 0.16),
+    inset -3px -3px 8px rgba(255, 255, 255, 0.9);
+}
+[data-appearance="dark"][data-style="claymorphism"] {
+  --aura-bg: #1b1730;
+  --aura-surface: #282246;
+  --aura-surface-2: #312a54;
+  --aura-sidebar-bg: #231e3d;
+  --aura-well: #1a162d;
+  --aura-border: rgba(255, 255, 255, 0.08);
+  --aura-shadow:
+    12px 14px 28px rgba(6, 4, 14, 0.55),
+    -4px -4px 14px rgba(102, 86, 178, 0.16),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.30),
+    inset 0 3px 6px rgba(255, 255, 255, 0.12);
+  --aura-shadow-inset:
+    inset 4px 4px 10px rgba(0, 0, 0, 0.45),
+    inset -2px -2px 6px rgba(140, 120, 220, 0.10);
+}
+
+/* C. NEUMORPHISM — softly embossed dual-shadow extruded panels */
+[data-style="neumorphism"] {
+  --aura-radius: 20px;
+  --aura-radius-sm: 14px;
+  --aura-blur: 0px;
+  --aura-border-w: 0px;
+}
+[data-appearance="light"][data-style="neumorphism"] {
+  --aura-bg: #e7edf5;
+  --aura-surface: #e7edf5;
+  --aura-surface-2: #eef3f9;
+  --aura-sidebar-bg: #e2e9f2;
+  --aura-well: #dfe6f0;
+  --aura-border: rgba(148, 163, 184, 0.25);
+  --aura-border-strong: rgba(100, 116, 139, 0.35);
+  --aura-shadow: 9px 9px 18px #c4cfde, -9px -9px 18px #ffffff;
+  --aura-shadow-inset: inset 5px 5px 10px #c4cfde, inset -5px -5px 10px #ffffff;
+}
+[data-appearance="dark"][data-style="neumorphism"] {
+  --aura-bg: #1c222e;
+  --aura-surface: #1c222e;
+  --aura-surface-2: #222938;
+  --aura-sidebar-bg: #191f2b;
+  --aura-well: #161b25;
+  --aura-border: rgba(255, 255, 255, 0.05);
+  --aura-border-strong: rgba(255, 255, 255, 0.14);
+  --aura-shadow: 8px 8px 18px #10141c, -8px -8px 18px #283040;
+  --aura-shadow-inset: inset 4px 4px 10px #10141c, inset -4px -4px 10px #283040;
+}
+
+/* D. BRUTALISM — crisp editorial grid, sharp corners, thick borders, offset shadow */
+[data-style="brutalism"] {
+  --aura-radius: 2px;
+  --aura-radius-sm: 2px;
+  --aura-radius-pill: 2px;
+  --aura-blur: 0px;
+  --aura-border-w: 2px;
+  --aura-heading-tracking: -0.04em;
+  --aura-heading-weight: 800;
+  --aura-text-transform: uppercase;
+  --aura-card-hover-transform: translate(-2px, -2px);
+}
+[data-appearance="light"][data-style="brutalism"] {
+  --aura-bg: #f6f3eb;
+  --aura-surface: #fffdf8;
+  --aura-surface-2: #fff7e6;
+  --aura-sidebar-bg: #111111;
+  --aura-well: #efeae0;
+  --aura-border: #111111;
+  --aura-border-strong: #111111;
+  --aura-shadow: 4px 4px 0px #111111;
+  --aura-shadow-inset: none;
+}
+[data-appearance="dark"][data-style="brutalism"] {
+  --aura-bg: #121212;
+  --aura-surface: #1b1b1b;
+  --aura-surface-2: #242424;
+  --aura-sidebar-bg: #0a0a0a;
+  --aura-well: #101010;
+  --aura-border: #f5f0e6;
+  --aura-border-strong: #f5f0e6;
+  --aura-shadow: 4px 4px 0px var(--p-1);
+  --aura-shadow-inset: none;
+}
+
+/* E. BENTO GRID — clean crisp asymmetric colourful rounded tiles */
+[data-style="bento"] {
+  --aura-radius: 24px;
+  --aura-radius-sm: 16px;
+  --aura-blur: 0px;
+  --aura-border-w: 1px;
+}
+[data-appearance="light"][data-style="bento"] {
+  --aura-bg: #f3f5f8;
+  --aura-surface: #ffffff;
+  --aura-surface-2: #f8fafc;
+  --aura-sidebar-bg: #ffffff;
+  --aura-well: #f1f5f9;
+  --aura-border: rgba(15, 23, 42, 0.08);
+  --aura-shadow: 0 6px 20px -10px rgba(15, 23, 42, 0.10);
+}
+[data-appearance="dark"][data-style="bento"] {
+  --aura-bg: #0d111a;
+  --aura-surface: #151b28;
+  --aura-surface-2: #1b2334;
+  --aura-sidebar-bg: #111622;
+  --aura-well: #0c1018;
+  --aura-border: rgba(255, 255, 255, 0.08);
+  --aura-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.65);
+}
+
+/* F. SKEUOMORPHISM — modern brushed anodized metal & precision tactile hardware */
+[data-style="skeuomorphism"] {
+  --aura-radius: 14px;
+  --aura-radius-sm: 10px;
+  --aura-blur: 0px;
+  --aura-border-w: 1px;
+}
+[data-appearance="light"][data-style="skeuomorphism"] {
+  --aura-bg: #d7dde5;
+  --aura-surface: linear-gradient(180deg, #f8fafc 0%, #e4e9f0 100%);
+  --aura-surface-2: linear-gradient(180deg, #ffffff 0%, #eef2f6 100%);
+  --aura-sidebar-bg: linear-gradient(180deg, #eef1f5 0%, #d9dfe8 100%);
+  --aura-well: #d1d8e2;
+  --aura-border: #b4becc;
+  --aura-border-strong: #8a97a8;
+  --aura-shadow: 0 2px 0 rgba(255, 255, 255, 0.9) inset, 0 -1px 0 rgba(15, 23, 42, 0.08) inset, 0 8px 18px -6px rgba(15, 23, 42, 0.24);
+  --aura-shadow-inset: inset 0 2px 5px rgba(15, 23, 42, 0.18), 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+[data-appearance="dark"][data-style="skeuomorphism"] {
+  --aura-bg: #161a21;
+  --aura-surface: linear-gradient(180deg, #2a303b 0%, #1d222b 100%);
+  --aura-surface-2: linear-gradient(180deg, #323946 0%, #232933 100%);
+  --aura-sidebar-bg: linear-gradient(180deg, #232832 0%, #181c23 100%);
+  --aura-well: #101319;
+  --aura-border: #3a4250;
+  --aura-border-strong: #525d70;
+  --aura-shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset, 0 -2px 4px rgba(0, 0, 0, 0.45) inset, 0 12px 24px -8px rgba(0, 0, 0, 0.72);
+  --aura-shadow-inset: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* G. LIQUID GLASS — Apple-inspired iridescent refractive frosted glass */
+[data-style="liquid-glass"] {
+  --aura-radius: 26px;
+  --aura-radius-sm: 18px;
+  --aura-blur: 28px;
+  --aura-border-w: 1px;
+  --aura-orb-glow: 0.65;
+}
+[data-appearance="light"][data-style="liquid-glass"] {
+  --aura-bg: #ebe8ff;
+  --aura-surface: linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.36) 50%, rgba(235, 245, 255, 0.58) 100%);
+  --aura-surface-2: linear-gradient(135deg, rgba(255, 255, 255, 0.84) 0%, rgba(245, 240, 255, 0.54) 100%);
+  --aura-sidebar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(240, 238, 255, 0.42) 100%);
+  --aura-well: rgba(255, 255, 255, 0.42);
+  --aura-border: rgba(255, 255, 255, 0.85);
+  --aura-shadow: 0 20px 46px -18px rgba(88, 60, 170, 0.24), inset 0 1.5px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(139, 92, 246, 0.16);
+}
+[data-appearance="dark"][data-style="liquid-glass"] {
+  --aura-bg: #100926;
+  --aura-surface: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(88, 60, 180, 0.12) 55%, rgba(6, 182, 212, 0.12) 100%);
+  --aura-surface-2: linear-gradient(135deg, rgba(255, 255, 255, 0.20) 0%, rgba(45, 32, 96, 0.46) 100%);
+  --aura-sidebar-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(20, 14, 48, 0.46) 100%);
+  --aura-well: rgba(6, 4, 20, 0.46);
+  --aura-border: rgba(255, 255, 255, 0.28);
+  --aura-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.72), inset 0 1.5px 1px rgba(255, 255, 255, 0.34), inset 0 -1px 2px rgba(217, 70, 239, 0.22);
+}
+
+/* H. SPATIAL UI — perspective layered depth planes & glowing horizon */
+[data-style="spatial"] {
+  --aura-radius: 22px;
+  --aura-radius-sm: 14px;
+  --aura-blur: 20px;
+  --aura-border-w: 1px;
+  --aura-perspective: 1400px;
+  --aura-card-hover-transform: translateY(-4px) translateZ(12px);
+}
+[data-appearance="light"][data-style="spatial"] {
+  --aura-bg: #e8e6f8;
+  --aura-surface: rgba(255, 255, 255, 0.64);
+  --aura-surface-2: rgba(255, 255, 255, 0.80);
+  --aura-sidebar-bg: rgba(255, 255, 255, 0.54);
+  --aura-well: rgba(235, 232, 252, 0.60);
+  --aura-border: rgba(124, 58, 237, 0.24);
+  --aura-shadow: 0 24px 48px -20px rgba(76, 29, 149, 0.24), 0 0 0 1px rgba(255, 255, 255, 0.85) inset;
+}
+[data-appearance="dark"][data-style="spatial"] {
+  --aura-bg: #070517;
+  --aura-surface: rgba(24, 16, 56, 0.58);
+  --aura-surface-2: rgba(38, 24, 82, 0.72);
+  --aura-sidebar-bg: rgba(16, 11, 38, 0.66);
+  --aura-well: rgba(8, 5, 22, 0.65);
+  --aura-border: rgba(192, 132, 252, 0.34);
+  --aura-shadow: 0 26px 64px -22px rgba(0, 0, 0, 0.85), 0 0 24px -12px var(--p-1), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Reusable Semantic Component Surface Classes                             */
+/* -------------------------------------------------------------------------- */
+.aura-app-shell {
+  background-color: var(--aura-bg);
+  color: var(--aura-text);
+  font-family: var(--aura-font-sans);
+  perspective: var(--aura-perspective);
+}
+
+.aura-panel {
+  background: var(--aura-surface);
+  border: var(--aura-border-w) solid var(--aura-border);
+  border-radius: var(--aura-radius);
+  box-shadow: var(--aura-shadow);
+  backdrop-filter: blur(var(--aura-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--aura-blur)) saturate(140%);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease;
+}
+
+.aura-panel-interactive:hover {
+  transform: var(--aura-card-hover-transform);
+  border-color: var(--aura-border-strong);
+}
+
+.aura-sidebar {
+  background: var(--aura-sidebar-bg);
+  border-right: var(--aura-border-w) solid var(--aura-border);
+  backdrop-filter: blur(var(--aura-blur)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--aura-blur)) saturate(145%);
+}
+
+[data-appearance="light"][data-style="brutalism"] .aura-sidebar {
+  color: #f5f0e6;
+}
+[data-appearance="light"][data-style="brutalism"] .aura-sidebar .aura-nav-idle {
+  color: #d6d0c6;
+}
+[data-appearance="light"][data-style="brutalism"] .aura-sidebar .aura-nav-idle:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+}
+[data-appearance="light"][data-style="brutalism"] .aura-sidebar button[aria-label*="Toggle"] {
+  background: #262626;
+  color: #f5f0e6;
+  border-color: #f5f0e6;
+}
+[data-appearance="light"][data-style="brutalism"] .aura-sidebar .aura-well {
+  background: #1f1f1f;
+  border-color: #444444;
+  color: #f5f0e6;
+}
+[data-appearance="light"][data-style="brutalism"] .aura-sidebar .aura-well span {
+  color: #e5dfd5;
+}
+
+.aura-well {
+  background: var(--aura-well);
+  border: var(--aura-border-w) solid var(--aura-border);
+  border-radius: var(--aura-radius-sm);
+  box-shadow: var(--aura-shadow-inset);
+}
+
+.aura-input {
+  background: var(--aura-well);
+  border: var(--aura-border-w) solid var(--aura-border);
+  border-radius: var(--aura-radius-sm);
+  color: var(--aura-text);
+  box-shadow: var(--aura-shadow-inset);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.aura-input::placeholder {
+  color: var(--aura-subtle);
+}
+.aura-input:focus {
+  border-color: var(--p-1);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--p-soft);
+}
+
+.aura-btn-primary {
+  background: linear-gradient(135deg, var(--p-1), var(--p-2));
+  color: var(--p-fg);
+  border-radius: var(--aura-radius-sm);
+  border: var(--aura-border-w) solid transparent;
+  box-shadow: 0 10px 24px -10px var(--p-1);
+  font-weight: 600;
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+}
+[data-style="brutalism"] .aura-btn-primary {
+  background: var(--p-1);
+  border-color: var(--aura-border);
+  box-shadow: 3px 3px 0px var(--aura-border);
+}
+.aura-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.aura-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.aura-btn-secondary {
+  background: var(--aura-surface-2);
+  color: var(--aura-text);
+  border: var(--aura-border-w) solid var(--aura-border);
+  border-radius: var(--aura-radius-sm);
+  box-shadow: var(--aura-shadow-inset);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+.aura-btn-secondary:hover:not(:disabled) {
+  border-color: var(--p-1);
+  transform: translateY(-1px);
+}
+
+.aura-heading {
+  letter-spacing: var(--aura-heading-tracking);
+  font-weight: var(--aura-heading-weight);
+  text-transform: var(--aura-text-transform);
+}
+
+.aura-gradient-text {
+  background: linear-gradient(110deg, var(--p-1) 0%, var(--p-2) 55%, var(--p-3) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.aura-badge {
+  border-radius: var(--aura-radius-pill);
+  border: 1px solid;
+}
+.aura-badge-ok {
+  background: var(--aura-badge-ok-bg);
+  color: var(--aura-badge-ok-fg);
+  border-color: var(--aura-badge-ok-bd);
+}
+.aura-badge-err {
+  background: var(--aura-badge-err-bg);
+  color: var(--aura-badge-err-fg);
+  border-color: var(--aura-badge-err-bd);
+}
+.aura-badge-warn {
+  background: var(--aura-badge-warn-bg);
+  color: var(--aura-badge-warn-fg);
+  border-color: var(--aura-badge-warn-bd);
+}
+.aura-badge-info {
+  background: var(--aura-badge-info-bg);
+  color: var(--aura-badge-info-fg);
+  border-color: var(--aura-badge-info-bd);
+}
+.aura-badge-neu {
+  background: var(--aura-badge-neu-bg);
+  color: var(--aura-badge-neu-fg);
+  border-color: var(--aura-badge-neu-bd);
+}
+.aura-badge-pur {
+  background: var(--aura-badge-pur-bg);
+  color: var(--aura-badge-pur-fg);
+  border-color: var(--aura-badge-pur-bd);
+}
+
+/* Mobile topbar & bottom nav in Light + Brutalism stay crisp high-contrast dark */
+[data-appearance="light"][data-style="brutalism"] header.aura-sidebar button[aria-label*="Open navigation"],
+[data-appearance="light"][data-style="brutalism"] header.aura-sidebar span,
+[data-appearance="light"][data-style="brutalism"] nav.aura-sidebar button {
+  color: #e5dfd5;
+}
+[data-appearance="light"][data-style="brutalism"] nav.aura-sidebar button span:first-of-type {
+  color: inherit;
+}
+
+/* Brutalism editorial grid backdrop */
+[data-style="brutalism"][data-bg-fx="true"] .aura-grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(128, 128, 128, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(128, 128, 128, 0.14) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Spatial perspective grid backdrop */
+[data-style="spatial"][data-bg-fx="true"] .aura-grid-backdrop {
+  background-image:
+    radial-gradient(circle at 20% 20%, var(--p-soft) 0%, transparent 45%),
+    linear-gradient(to right, rgba(168, 85, 247, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 85, 247, 0.12) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+}
+
+/* Liquid Glass / Glassmorphism orb ambient animations */
+@keyframes aura-drift-a {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(4%, 6%) scale(1.08); }
+}
+@keyframes aura-drift-b {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  50% { transform: translate(-5%, -4%) scale(0.96); }
+}
+@keyframes aura-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes aura-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.94; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes aura-wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-ambient-blob,
+  .aura-orb-spin,
+  .aura-orb-breathe,
+  .aura-wave-bar {
+    animation: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--aura-scroll);
+  border-radius: 9999px;
+}

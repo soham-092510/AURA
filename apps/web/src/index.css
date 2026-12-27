@@ -1,0 +1,22 @@
+@import "tailwindcss";
+@import "./styles/themes.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--aura-bg);
+    color: var(--aura-text);
+    font-family: var(--aura-font-sans);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--p-1);
+    outline-offset: 2px;
+  }
+}

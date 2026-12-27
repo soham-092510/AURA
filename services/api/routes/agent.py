@@ -1,0 +1,176 @@
+"""One-chat Head Agent & ChatGPT-style conversation persistence API routes."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from aura_core.agent.head_agent import AgentTurnResult
+from aura_core.agent.interrupt_manager import AutonomyLevel
+from services.api.dependencies import AppContainer
+
+router = APIRouter(tags=["agent"])
+
+
+class CreateConversationRequest(BaseModel):
+    title: str = Field(default="New chat", max_length=100)
+
+
+class RenameConversationRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=100)
+
+
+class AgentMessageRequest(BaseModel):
+    conversation_id: str | None = None
+    message: str = Field(..., min_length=1, max_length=25000)
+    attachment_text: str | None = Field(default=None, max_length=60000)
+    attachment_name: str | None = Field(default=None, max_length=200)
+
+
+class TaskApprovalRequest(BaseModel):
+    approved: bool = True
+
+
+class FreezeRequest(BaseModel):
+    command: str = "STOP"
+    reason: str = "User issued STOP command"
+
+
+class SetAutonomyRequest(BaseModel):
+    level: AutonomyLevel
+
+
+@router.get("/conversations")
+async def list_conversations(request: Request, q: str = "", limit: int = 80) -> list[dict[str, Any]]:
+    c: AppContainer = request.app.state.container
+    return c.store.list_conversations(query=q, limit=limit)
+
+
+@router.post("/conversations")
+async def create_conversation(payload: CreateConversationRequest, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    return c.store.create_conversation(title=payload.title)
+
+
+@router.get("/conversations/{conversation_id}")
+async def get_conversation(conversation_id: str, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    conv = c.store.get_conversation(conversation_id)
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = c.store.list_messages(conversation_id)
+    # Hydrate latest approval status from agent_tasks so reloads reflect live state
+    for m in messages:
+        meta = m.get("meta") or {}
+        tid = meta.get("task_id")
+        if tid and meta.get("approval"):
+            task = c.store.get_agent_task(str(tid))
+            if task and task.get("approval"):
+                meta["approval"] = task["approval"]
+                meta["status"] = task.get("status", meta.get("status"))
+                meta["verified"] = bool(task.get("verified", meta.get("verified")))
+    return {"conversation": conv, "messages": messages}
+
+
+@router.patch("/conversations/{conversation_id}")
+async def rename_conversation(
+    conversation_id: str, payload: RenameConversationRequest, request: Request
+) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    ok = c.store.rename_conversation(conversation_id, payload.title)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"updated": True, "conversation_id": conversation_id, "title": payload.title}
+
+
+@router.delete("/conversations/{conversation_id}")
+async def delete_conversation(conversation_id: str, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    ok = c.store.delete_conversation(conversation_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"deleted": True, "conversation_id": conversation_id}
+
+
+@router.post("/agent/message", response_model=AgentTurnResult)
+async def send_agent_message(payload: AgentMessageRequest, request: Request) -> AgentTurnResult:
+    c: AppContainer = request.app.state.container
+    conv_id = payload.conversation_id
+    if not conv_id or c.store.get_conversation(conv_id) is None:
+        created = c.store.create_conversation(title="New chat")
+        conv_id = str(created["conversation_id"])
+    return await c.head_agent.handle_message(
+        conversation_id=conv_id,
+        user_text=payload.message,
+        attachment_text=payload.attachment_text,
+        attachment_name=payload.attachment_name,
+    )
+
+
+@router.post("/agent/tasks/{task_id}/approve", response_model=AgentTurnResult)
+async def approve_agent_task(
+    task_id: str, payload: TaskApprovalRequest, request: Request
+) -> AgentTurnResult:
+    c: AppContainer = request.app.state.container
+    try:
+        return c.head_agent.resolve_approval(task_id, approved=payload.approved)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/agent/tasks/{task_id}/cancel")
+async def cancel_agent_task(task_id: str, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    c.head_agent.cancel_task(task_id)
+    return {"cancelled": True, "task_id": task_id}
+
+
+@router.get("/agent/device-profile")
+async def get_device_profile(request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    prof = c.store.get_device_profile()
+    return {"stored": prof is not None, "profile": prof}
+
+
+@router.post("/agent/device-profile/refresh")
+async def refresh_device_profile(request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    prof = c.head_agent.get_or_refresh_device_profile(force_refresh=True)
+    return {"stored": True, "profile": prof.model_dump(mode="json")}
+
+
+@router.delete("/agent/device-profile")
+async def delete_device_profile(request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    deleted = c.store.delete_device_profile()
+    return {"deleted": deleted}
+
+
+@router.get("/agent/state")
+async def get_agent_state(request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    return c.head_agent.interrupt.state().model_dump(mode="json")
+
+
+@router.post("/agent/freeze")
+async def freeze_agent(payload: FreezeRequest, request: Request) -> dict[str, Any]:
+    """Priority zero-LLM emergency STOP / FREEZE endpoint."""
+    c: AppContainer = request.app.state.container
+    return c.head_agent.interrupt.freeze(reason=payload.reason, command=payload.command)
+
+
+@router.post("/agent/resume")
+async def resume_agent(request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    return c.head_agent.interrupt.resume().model_dump(mode="json")
+
+
+@router.post("/agent/autonomy")
+async def set_agent_autonomy(payload: SetAutonomyRequest, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    updated = c.head_agent.interrupt.set_autonomy(payload.level)
+    return {"autonomy_level": updated.value}

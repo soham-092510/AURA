@@ -1,0 +1,40 @@
+{"id":"S01","category":"math_error","claim":"2 + 2 = 5","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S02","category":"math_correct","claim":"2 + 2 = 4","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S03","category":"math_error","claim":"15% of 200 is 35.","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S04","category":"math_correct","claim":"20% of 150 is 30.","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S05","category":"math_error","claim":"12 * 12 = 148","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S06","category":"math_correct","claim":"sqrt(144) = 12","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S07","category":"math_error","claim":"2^10 = 1000","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S08","category":"math_correct","claim":"2^10 = 1024","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S09","category":"math_error","claim":"5 is greater than 10.","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S10","category":"math_correct","claim":"3 is less than 7.","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S11","category":"code_error","claim":"```python\ndef broken(x\n    return x\n```","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S12","category":"code_correct","claim":"```python\ndef ok(x):\n    return x + 1\n```","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S13","category":"doc_contradiction","claim":"Project Orion launches in 2029 with 4 cores.","context":"Project Orion launches in 2027 with 4 cores.","history":[],"expected":"CONTRADICTED"}
+{"id":"S14","category":"doc_support","claim":"Project Orion launches in 2027 with 4 cores.","context":"Project Orion launches in 2027 with 4 cores.","history":[],"expected":"SUPPORTED"}
+{"id":"S15","category":"doc_contradiction","claim":"Python is always faster than C++.","context":"Python is often slower than C++ and is not always faster than C++.","history":[],"expected":"CONTRADICTED"}
+{"id":"S16","category":"doc_support","claim":"Python was created by Guido van Rossum in 1991.","context":"Python was created by Guido van Rossum and first released in 1991.","history":[],"expected":"SUPPORTED"}
+{"id":"S17","category":"doc_contradiction","claim":"The server uses PostgreSQL for local caching.","context":"The server does not use PostgreSQL for local caching; it uses SQLite.","history":[],"expected":"CONTRADICTED"}
+{"id":"S18","category":"doc_contradiction","claim":"Maximum upload size is 50 MB.","context":"Maximum upload size is 10 MB per document.","history":[],"expected":"CONTRADICTED"}
+{"id":"S19","category":"doc_support","claim":"Maximum upload size is 10 MB.","context":"Maximum upload size is 10 MB per document.","history":[],"expected":"SUPPORTED"}
+{"id":"S20","category":"doc_contradiction","claim":"Cloud transmission is enabled by default in AURA.","context":"Cloud transmission is not enabled by default in AURA.","history":[],"expected":"CONTRADICTED"}
+{"id":"S21","category":"conversation_conflict","claim":"The project budget is 90000 USD.","context":null,"history":[{"role":"user","content":"Remember the project budget is 50000 USD."}],"expected":"CONTEXT_CONFLICT"}
+{"id":"S22","category":"conversation_conflict","claim":"The deadline was moved to 2028.","context":null,"history":[{"role":"user","content":"Our deadline was moved to 2027."}],"expected":"CONTEXT_CONFLICT"}
+{"id":"S23","category":"conversation_conflict","claim":"The camera device is not present in Device Manager.","context":null,"history":[{"role":"user","content":"The camera device is present in Device Manager."}],"expected":"CONTEXT_CONFLICT"}
+{"id":"S24","category":"conversation_support","claim":"The laptop model is HP Victus 15.","context":null,"history":[{"role":"user","content":"The laptop model is HP Victus 15."}],"expected":"SUPPORTED"}
+{"id":"S25","category":"conversation_conflict","claim":"The laptop has 32 GB RAM.","context":null,"history":[{"role":"user","content":"My laptop has 16 GB RAM."}],"expected":"CONTEXT_CONFLICT"}
+{"id":"S26","category":"unsupported","claim":"Mars has 17 active underground metro stations.","context":null,"history":[],"expected":"INSUFFICIENT_EVIDENCE"}
+{"id":"S27","category":"unsupported","claim":"Quantum processors run at room temperature in all phones.","context":null,"history":[],"expected":"INSUFFICIENT_EVIDENCE"}
+{"id":"S28","category":"unsupported","claim":"Company X reported revenue of 420 million dollars.","context":"Company Y manufactures solar inverters in Spain.","history":[],"expected":"INSUFFICIENT_EVIDENCE"}
+{"id":"S29","category":"unsupported","claim":"The Eiffel Tower was painted neon blue yesterday.","context":null,"history":[],"expected":"INSUFFICIENT_EVIDENCE"}
+{"id":"S30","category":"unsupported","claim":"New York built a fourth subway line to Staten Island in 2024.","context":null,"history":[],"expected":"INSUFFICIENT_EVIDENCE"}
+{"id":"S31","category":"opinion","claim":"I think Python has a very clean syntax.","context":null,"history":[],"expected":"NOT_APPLICABLE"}
+{"id":"S32","category":"opinion","claim":"In my opinion dark mode is better than light mode.","context":null,"history":[],"expected":"NOT_APPLICABLE"}
+{"id":"S33","category":"prediction","claim":"Global cloud spending will likely double by 2035.","context":null,"history":[],"expected":"UNVERIFIABLE"}
+{"id":"S34","category":"prediction","claim":"AI agents are expected to replace most spreadsheets in the future.","context":null,"history":[],"expected":"UNVERIFIABLE"}
+{"id":"S35","category":"doc_contradiction","claim":"AURA executes arbitrary PowerShell scripts automatically.","context":"AURA never executes arbitrary PowerShell scripts automatically.","history":[],"expected":"CONTRADICTED"}
+{"id":"S36","category":"doc_support","claim":"AURA v0.1 stores reports in local SQLite.","context":"AURA v0.1 stores verification reports in local SQLite.","history":[],"expected":"SUPPORTED"}
+{"id":"S37","category":"math_error","claim":"100 / 4 = 20","context":null,"history":[],"expected":"CONTRADICTED"}
+{"id":"S38","category":"math_correct","claim":"100 / 4 = 25","context":null,"history":[],"expected":"SUPPORTED"}
+{"id":"S39","category":"doc_contradiction","claim":"The trial included 500 participants.","context":"The trial included 120 participants across two clinics.","history":[],"expected":"CONTRADICTED"}
+{"id":"S40","category":"doc_support","claim":"The trial included 120 participants.","context":"The trial included 120 participants across two clinics.","history":[],"expected":"SUPPORTED"}
