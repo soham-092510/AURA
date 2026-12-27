@@ -411,7 +411,9 @@ Every folder and every source file in the repository is documented below in plai
 | Risk Mitigation Plan (RMMM) | [Documents/AURA_Risk_Mitigation_Plan.md](Documents/AURA_Risk_Mitigation_Plan.md) | 11-item risk matrix with mitigations, monitoring, and contingencies. |
 | Architecture & Diagrams Walkthrough | [Documents/AURA_Architecture_and_Diagrams.md](Documents/AURA_Architecture_and_Diagrams.md) | Plain-English guide to all 10 generated visual diagrams. |
 | Research Comparison Sheet (CSV/Excel) | [Documents/AURA_Research_Comparison.csv](Documents/AURA_Research_Comparison.csv) | Side-by-side matrix comparing AURA vs. 10 academic/industry systems. |
-| IEEE Conference Paper (Markdown) | [Documents/Paper/AURA_IEEE_Conference_Paper.md](Documents/Paper/AURA_IEEE_Conference_Paper.md) | Complete paper with formal model, live Gemini & Error 45 case studies. |
+| IEEE Conference Paper (PDF — Two-Column Print) | [Documents/Paper/AURA_IEEE_Conference_Paper.pdf](Documents/Paper/AURA_IEEE_Conference_Paper.pdf) | Publication-ready two-column IEEE conference PDF with Figures 1–6 and Tables I–IV. |
+| IEEE Conference Paper (Word DOCX) | [Documents/Paper/AURA_IEEE_Conference_Paper.docx](Documents/Paper/AURA_IEEE_Conference_Paper.docx) | Fully formatted editable Microsoft Word document with embedded figures and tables. |
+| IEEE Conference Paper (Markdown) | [Documents/Paper/AURA_IEEE_Conference_Paper.md](Documents/Paper/AURA_IEEE_Conference_Paper.md) | Complete paper source with formal model, live Gemini and Error 45 case studies. |
 | IEEE Conference Paper (LaTeX `IEEEtran`) | [Documents/Paper/AURA_IEEE_Conference_Paper.tex](Documents/Paper/AURA_IEEE_Conference_Paper.tex) | Ready-to-compile LaTeX source referencing `research_references/References.bib`. |
 | Research References & Bibliography | [research_references/README.md](research_references/README.md) | Annotated guide, `References.txt`, `References.bib`, and `COMPARISON_MATRIX.md`. |
 
