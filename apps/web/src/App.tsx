@@ -8,9 +8,11 @@ import {
   HelpCircle,
   KeyRound,
   Laptop,
+  Maximize2,
   Menu,
   Mic,
   MicOff,
+  Minimize2,
   Moon,
   Palette,
   Paperclip,
@@ -178,6 +180,7 @@ export function App() {
   const [themeOpen, setThemeOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [compactMode, setCompactMode] = useState(false);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [activeModelLabel, setActiveModelLabel] = useState<string | null>(null);
   const [deviceProfile, setDeviceProfile] = useState<Record<string, unknown> | null>(null);
@@ -467,6 +470,10 @@ export function App() {
   const handleApproval = async (taskId: string, approved: boolean) => {
     setBusy(true);
     setError(null);
+    if (approved) {
+      // Skydive-style: shrink into compact floating HUD while running approved actions
+      setCompactMode(true);
+    }
     try {
       const res = await api.approveAgentTask(taskId, approved);
       setMessages((prev) => [
@@ -748,10 +755,10 @@ export function App() {
         <AmbientBackdrop />
 
         {/* Desktop collapsible sidebar */}
-        {sidebarOpen && <aside className="relative z-20 hidden h-full shrink-0 lg:block">{sidebarContent}</aside>}
+        {!compactMode && sidebarOpen && <aside className="relative z-20 hidden h-full shrink-0 lg:block">{sidebarContent}</aside>}
 
         {/* Mobile slide-out drawer */}
-        {mobileDrawer && (
+        {!compactMode && mobileDrawer && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div className="fixed inset-0 bg-black/45 backdrop-blur-sm" onClick={() => setMobileDrawer(false)} />
             <div className="relative z-10 h-full shadow-2xl">{sidebarContent}</div>
@@ -759,7 +766,7 @@ export function App() {
         )}
 
         {/* Single Central Chat */}
-        <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {!compactMode && <div className="relative z-10 flex min-w-0 flex-1 flex-col">
           {/* Minimal header */}
           <header className="flex items-center justify-between border-b border-[var(--aura-border)] px-4 py-2.5 backdrop-blur-md">
             <div className="flex items-center gap-2">
@@ -846,6 +853,15 @@ export function App() {
                 ) : (
                   <VolumeX className="h-3.5 w-3.5 opacity-60" />
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCompactMode(true)}
+                aria-label="Minimize to compact floating HUD"
+                title="Minimize to compact floating bar"
+                className="aura-btn-secondary p-1.5"
+              >
+                <Minimize2 className="h-3.5 w-3.5" style={{ color: "var(--p-1)" }} />
               </button>
               <button
                 type="button"
@@ -1305,7 +1321,108 @@ export function App() {
               AURA asks permission before changing files or apps. Verifies results before claiming done.
             </p>
           </div>
-        </div>
+        </div>}
+
+        {/* Skydive-style Compact Floating HUD (minimized mode so user can keep commanding) */}
+        <AnimatePresence>
+          {compactMode && (
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 18, scale: 0.96 }}
+              transition={{ duration: 0.2 }}
+              className="fixed bottom-4 right-4 z-40 w-[calc(100vw-2rem)] max-w-md"
+            >
+              <div className="aura-panel space-y-2.5 p-3 shadow-2xl">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <AuraOrb state={orbState} size="sm" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold tracking-wider text-[var(--aura-text)]">
+                          AURA
+                        </span>
+                        <span className="rounded-full border border-[var(--aura-border)] px-1.5 py-px text-[9px] text-[var(--aura-muted)]">
+                          {voice.isListening
+                            ? "Listening…"
+                            : voice.isSpeaking
+                              ? "Speaking…"
+                              : busy
+                                ? "Working…"
+                                : "Ready"}
+                        </span>
+                      </div>
+                      <p className="truncate text-[11px] text-[var(--aura-muted)]">
+                        {messages.length > 0
+                          ? messages[messages.length - 1].content.replace(/[#*`]/g, "").slice(0, 90)
+                          : "Compact mode — give your next command."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {(busy || voice.isSpeaking || voice.isListening) && (
+                      <button
+                        type="button"
+                        onClick={() => void handleStop()}
+                        aria-label="Stop task"
+                        title="Stop (Esc)"
+                        className="rounded-lg bg-rose-500 p-1.5 text-white hover:bg-rose-400"
+                      >
+                        <Square className="h-3 w-3 fill-current" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setCompactMode(false)}
+                      aria-label="Expand full chat"
+                      title="Expand full chat"
+                      className="aura-btn-secondary p-1.5"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" style={{ color: "var(--p-1)" }} />
+                    </button>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void sendMessage();
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder={voice.isListening ? "Listening…" : "Next command…"}
+                    className="aura-input min-w-0 flex-1 px-2.5 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={voice.toggleListening}
+                    aria-label={voice.isListening ? "Stop listening" : "Talk to AURA"}
+                    className={`shrink-0 rounded-lg p-1.5 ${
+                      voice.isListening ? "bg-rose-500 text-white" : "aura-btn-secondary"
+                    }`}
+                  >
+                    {voice.isListening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy || !input.trim()}
+                    aria-label="Send command"
+                    className="aura-btn-primary shrink-0 p-1.5 disabled:opacity-45"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+                <p className="text-[10px] text-[var(--aura-subtle)]">
+                  Browser mini-HUD — click Expand anytime, or press Esc to stop.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Interactive 1.0s Freeze Overlay */}
         <AnimatePresence>

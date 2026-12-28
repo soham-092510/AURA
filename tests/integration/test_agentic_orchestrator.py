@@ -258,3 +258,72 @@ def test_orchestrator_skips_model_rotation_on_401(
     assert calls["ollama_probe"] == 1
     assert "sk-" in body["assistant_message"]
     assert "{\n" not in body["assistant_message"]
+
+
+def test_open_application_resolves_missing_app_key_from_label(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _make_client(tmp_path)
+    client.patch("/api/v1/providers/ollama", json={"enabled": False})
+    client.post("/api/v1/providers/gemini/connect", json={"api_key": "AIzaSyMOCK12345678", "enable": True})
+    client.patch("/api/v1/providers/gemini", json={"role": "primary"})
+
+    opened: list[str] = []
+    monkeypatch.setattr(
+        client.app.state.container.head_agent.os_adapter,
+        "open_application",
+        lambda key: (opened.append(key) or {"ok": True, "app": key, "verified": True}),
+    )
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        reply = json.dumps({
+            "action": "propose_approval",
+            "title": "Open Device Manager",
+            "objective_type": "app_launch",
+            "what_will_change": "Opens Device Manager.",
+            "why_needed": "Inspect hardware list.",
+            "possible_consequences": "None.",
+            "reversible": True,
+            "planned_steps": [{"tool": "open_application", "label": "Open Device Manager", "args": {}}],
+            "answer": "Please approve opening Device Manager.",
+            "spoken_summary": "Approve opening Device Manager.",
+        })
+        return httpx.Response(
+            200,
+            json={"modelVersion": "gemini-3.5-flash-lite", "candidates": [{"content": {"parts": [{"text": reply}]}}]},
+        )
+
+    _patch_httpx(monkeypatch, handler)
+    r = client.post("/api/v1/agent/message", json={"message": "Please open the hardware inspector window."})
+    task_id = r.json()["task_id"]
+    res = client.post(f"/api/v1/agent/tasks/{task_id}/approve", json={"approved": True})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ACTION_COMPLETED"
+    assert opened == ["device_manager"]
+
+
+def test_pasted_uninstall_text_does_not_hijack_chat(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _make_client(tmp_path)
+    client.patch("/api/v1/providers/ollama", json={"enabled": False})
+    client.post("/api/v1/providers/gemini/connect", json={"api_key": "AIzaSyMOCK12345678", "enable": True})
+    client.patch("/api/v1/providers/gemini", json={"role": "primary"})
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        reply = json.dumps({
+            "action": "final",
+            "answer": "I didn't ask to uninstall anything.",
+            "spoken_summary": "No uninstall requested.",
+            "suggested_followups": [],
+        })
+        return httpx.Response(
+            200,
+            json={"modelVersion": "gemini-3.5-flash-lite", "candidates": [{"content": {"parts": [{"text": reply}]}}]},
+        )
+
+    _patch_httpx(monkeypatch, handler)
+    r = client.post("/api/v1/agent/message", json={"message": "what uninstall??"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["approval"] is None
+    assert "No uninstall" in body["spoken_summary"] or "uninstall anything" in body["assistant_message"]

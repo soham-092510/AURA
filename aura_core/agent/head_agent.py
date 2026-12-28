@@ -623,7 +623,15 @@ class AuraHeadAgent:
             )
 
         # 2. Uninstall application (ALWAYS require approval — P5!)
-        elif "uninstall" in lower:
+        # Only trigger on genuine short uninstall requests — never hijack pasted guides or "what uninstall?" questions!
+        elif (
+            len(user_text.strip()) <= 200
+            and not re.search(r"^\s*(what|why|how|when|did|is)\b", lower)
+            and re.search(
+                r"(?:^|\b(?:please|can you|could you|help me|i want to)\s+)uninstall\s+([a-zA-Z0-9._\-\s]{2,40})",
+                lower,
+            )
+        ):
             app_match = re.search(r"uninstall\s+([a-zA-Z0-9._\-\s]{2,40})", user_text, re.I)
             app_name = app_match.group(1).strip(" .?!") if app_match else "this application"
             st, found = self._run_step(
@@ -1218,9 +1226,9 @@ class AuraHeadAgent:
                 suggested_followups=["Check my Wi-Fi adapter details", "Check my Bluetooth"],
             )
 
-        # 9b. Deep Wi-Fi adapter / chipset / band / speed / signal / DNS diagnostics (skip pure "what is DNS?" questions)
+        # 9b. Deep Wi-Fi adapter / chipset / band / speed / signal / DNS diagnostics (skip pure conceptual questions)
         elif re.search(r"\b(internet|wifi|wi-fi|network|dns|connection|slow web|chipset|adapter|gateway|dhcp)\b", lower) and not re.search(
-            r"\b(?:what\s+is|define|explain|meaning\s+of|how\s+does)\s+(?:a\s+|an\s+|the\s+)?(?:dns|wifi|wi-fi|internet|network|gateway|dhcp)\b",
+            r"\b(?:what\s+is|define|explain|meaning\s+of|how\s+does)\s+(?:a\s+|an\s+|the\s+|what\s+)?(?:dns|wifi|wi-fi|internet|network|gateway|dhcp)\b",
             lower,
         ):
             st_wifi, wifi = self._run_step(
@@ -1771,6 +1779,35 @@ class AuraHeadAgent:
                 approval=approval,
             )
 
+        def _resolve_app_key(args: dict[str, Any], label: str) -> str:
+            for k in ("app", "app_id", "app_name", "application", "name", "target"):
+                val = args.get(k)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+            lbl = label.lower()
+            for needle, key in (
+                ("device manager", "device_manager"),
+                ("camera privacy", "camera_privacy"),
+                ("camera settings", "camera_settings"),
+                ("network settings", "network_settings"),
+                ("bluetooth settings", "bluetooth_settings"),
+                ("task manager", "task_manager"),
+                ("windows security", "windows_security"),
+                ("defender", "windows_security"),
+                ("outlook", "outlook"),
+                ("gmail", "gmail"),
+                ("mail", "mail"),
+                ("browser", "browser"),
+                ("notepad", "notepad"),
+                ("calculator", "calculator"),
+                ("explorer", "explorer"),
+                ("settings", "settings"),
+                ("camera", "camera"),
+            ):
+                if needle in lbl:
+                    return key
+            return ""
+
         # Execute each approved step & verify honestly!
         steps: list[AgentStepTrace] = []
         all_ok = True
@@ -1779,20 +1816,38 @@ class AuraHeadAgent:
                 st, out = self._run_step(
                     ps.tool,
                     ps.label,
-                    lambda a=ps.args: create_safe_folder(str(a["root"]), str(a["folder_name"])),
+                    lambda a=ps.args: create_safe_folder(
+                        str(a.get("root") or "documents"),
+                        str(a.get("folder_name") or a.get("name") or "AURA Folder"),
+                    ),
                 )
             elif ps.tool == "create_text_file":
                 st, out = self._run_step(
                     ps.tool,
                     ps.label,
-                    lambda a=ps.args: create_safe_text_file(str(a["root"]), str(a["relative_path"]), str(a["content"])),
+                    lambda a=ps.args: create_safe_text_file(
+                        str(a.get("root") or "documents"),
+                        str(a.get("relative_path") or a.get("path") or a.get("name") or "note.txt"),
+                        str(a.get("content") or ""),
+                    ),
                 )
             elif ps.tool == "open_application":
-                st, out = self._run_step(
-                    ps.tool,
-                    ps.label,
-                    lambda a=ps.args: self.os_adapter.open_application(str(a["app"])),
-                )
+                app_key = _resolve_app_key(ps.args or {}, ps.label)
+                if not app_key:
+                    st = AgentStepTrace(
+                        step_id=f"st_{uuid.uuid4().hex[:8]}",
+                        tool=ps.tool,
+                        friendly_label=ps.label,
+                        status="FAILED",
+                        summary="Missing application target in approved action.",
+                    )
+                    out = {"ok": False, "error": "No valid allowlisted app name specified."}
+                else:
+                    st, out = self._run_step(
+                        ps.tool,
+                        ps.label,
+                        lambda k=app_key: self.os_adapter.open_application(k),
+                    )
             else:
                 st = AgentStepTrace(
                     step_id=f"st_{uuid.uuid4().hex[:8]}",

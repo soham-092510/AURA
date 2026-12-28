@@ -29,7 +29,30 @@ ALLOWLISTED_APPS: dict[str, list[str]] = {
     "device_manager": ["cmd", "/c", "start", "", "devmgmt.msc"],
     "camera": ["cmd", "/c", "start", "", "microsoft.windows.camera:"],
     "task_manager": ["taskmgr.exe"],
+    "windows_security": ["cmd", "/c", "start", "", "windowsdefender:"],
     "browser": ["__default_browser__"],
+    "mail": ["__url__https://mail.google.com"],
+    "gmail": ["__url__https://mail.google.com"],
+    "outlook": ["__url__https://outlook.live.com"],
+}
+
+APP_ALIASES: dict[str, str] = {
+    "windows_settings": "settings",
+    "system_settings": "settings",
+    "device_settings": "settings",
+    "ms_settings": "settings",
+    "devmgmt": "device_manager",
+    "devmgmt.msc": "device_manager",
+    "taskmgr": "task_manager",
+    "file_explorer": "explorer",
+    "web_browser": "browser",
+    "default_browser": "browser",
+    "chrome": "browser",
+    "edge": "browser",
+    "email": "mail",
+    "webmail": "mail",
+    "win_security": "windows_security",
+    "defender": "windows_security",
 }
 
 
@@ -122,7 +145,8 @@ class WindowsAdapter(OSAdapter):
         }
 
     def open_application(self, app_key: str) -> dict[str, Any]:
-        key = app_key.strip().lower().replace(" ", "_")
+        key = app_key.strip().lower().replace("-", "_").replace(" ", "_")
+        key = APP_ALIASES.get(key, key)
         cmd = ALLOWLISTED_APPS.get(key)
         if cmd is None:
             return {
@@ -130,8 +154,12 @@ class WindowsAdapter(OSAdapter):
                 "error": f"'{app_key}' is not in AURA's safe allowlist ({', '.join(sorted(ALLOWLISTED_APPS))}).",
             }
         if cmd == ["__default_browser__"]:
-            webbrowser.open("https://www.python.org")
-            return {"ok": True, "app": "browser", "verified": True}
+            webbrowser.open("https://www.google.com")
+            return {"ok": True, "app": "browser", "url": "https://www.google.com", "verified": True}
+        if len(cmd) == 1 and cmd[0].startswith("__url__"):
+            url = cmd[0].removeprefix("__url__")
+            webbrowser.open(url)
+            return {"ok": True, "app": key, "url": url, "verified": True}
         exe = cmd[0]
         if exe != "cmd" and not shutil.which(exe):
             return {"ok": False, "error": f"Executable '{exe}' not found on PATH."}
