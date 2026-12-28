@@ -29,6 +29,7 @@ from aura_core.agent.interrupt_manager import (
     is_stop_command,
     parse_autonomy_command,
 )
+from aura_core.agent.orchestrator import AgenticOrchestrator
 from aura_core.agent.safe_files import (
     create_safe_folder,
     create_safe_text_file,
@@ -41,18 +42,20 @@ from aura_core.agent.solutions import (
     compare_generic_solutions,
     compare_performance_solutions,
 )
+from aura_core.agent.tool_registry import AuraToolExecutor
 from aura_core.config import Settings
 from aura_core.device.windows.bluetooth import collect_bluetooth_diagnostics
 from aura_core.device.windows.camera import collect_camera_diagnostics
 from aura_core.device.windows.network import collect_network_diagnostics
 from aura_core.device.windows.system_health import collect_system_health
+from aura_core.device.windows.uia import inspect_active_window_controls
 from aura_core.device.windows.wifi import collect_wifi_diagnostics, lookup_public_isp_info
 from aura_core.diagnostics.engine import DiagnosticEngine
 from aura_core.diagnostics.software_diag import run_software_diagnostics
 from aura_core.memory.store import AuraStore
 from aura_core.models.gateway import ModelGateway
 from aura_core.models.plugin_manager import ProviderPluginManager
-from aura_core.models.providers.base import ModelProviderError, NormalizedMessage
+from aura_core.models.providers.base import NormalizedMessage
 from aura_core.os_adapter.base import DeviceProfile, get_os_adapter
 from aura_core.reliability.pipeline import ReliabilityPipeline
 from aura_core.schemas.permissions import AuditEntry, PermissionLevel
@@ -136,6 +139,17 @@ class AuraHeadAgent:
         self.plugin_manager = plugin_manager
         self.os_adapter = get_os_adapter()
         self.interrupt = AuraInterruptManager()
+        self.tool_executor = AuraToolExecutor(
+            os_adapter=self.os_adapter,
+            get_device_profile=lambda force_refresh=False: self.get_or_refresh_device_profile(
+                force_refresh=force_refresh
+            ).model_dump(mode="json"),
+            grid_carbon_intensity=self.settings.grid_carbon_intensity_kg_per_kwh,
+        )
+        self.orchestrator = AgenticOrchestrator(
+            plugin_manager=self.plugin_manager,
+            tool_executor=self.tool_executor,
+        )
         self._cancelled: set[str] = set()
 
     def cancel_task(self, task_id: str) -> None:
@@ -1439,128 +1453,152 @@ class AuraHeadAgent:
                 steps=steps,
             )
 
-        # 15. General conversation via enabled Model Plugin Manager (or local ModelGateway)
+        # 14b. Read-only Windows UI Automation accessibility tree (HCU/openSkydive semantic perception!)
+        elif re.search(r"\b(ui\s+controls?|list\s+buttons?|what\s+buttons?|accessibility\s+tree|clickable\s+elements?|controls?\s+on\s+screen)\b", lower):
+            st_uia, uia = self._run_step(
+                "list_ui_controls",
+                "Read semantic accessibility controls of the active window (UIA)",
+                lambda: inspect_active_window_controls(max_elements=35),
+                reason="Inspect buttons, fields, tabs, and menus directly via Windows UI Automation (passwords redacted).",
+            )
+            steps.append(st_uia)
+            controls = uia.get("controls") or [] if isinstance(uia, dict) else []
+            if uia.get("ok") and controls:
+                sample = "\n".join(f"- **{c.get('type')}**: `{c.get('name')}`" for c in controls[:15])
+                msg = (
+                    f"I inspected **{uia.get('window_title') or uia.get('process') or 'your active window'}** "
+                    f"via Windows UI Automation (`{len(controls)}` visible control(s)):\n\n{sample}\n\n"
+                    "*(Read-only semantic check — password fields are redacted and nothing was clicked.)*"
+                )
+                spoken = f"I found {len(controls)} interactive controls in your active window."
+            else:
+                msg = f"I couldn't read UI controls right now ({uia.get('error') or 'no exposed controls'})."
+                spoken = "I couldn't read controls from the active window."
+            result = AgentTurnResult(
+                conversation_id=conversation_id,
+                task_id=task_id,
+                assistant_message=msg,
+                spoken_summary=spoken,
+                status="COMPLETED" if st_uia.status == "DONE" else "FAILED",
+                verified=st_uia.status == "DONE",
+                steps=steps,
+            )
+
+        # 15. Domain-Expert Agentic Orchestrator (ReAct + Reflection + Tool Calling Middleware)
         else:
             history_rows = self.store.list_messages(conversation_id, limit=12)
-            msgs: list[NormalizedMessage] = [
-                NormalizedMessage(
-                    role="system",
-                    content=(
-                        "You are AURA, a friendly, concise, helpful AI laptop & problem-solving assistant. "
-                        "Answer the user's exact question directly in plain English. "
-                        "Never repeat previous answers verbatim. Never claim you performed an action or accessed a file/email unless a tool actually did."
-                    ),
+            cached_prof = self.store.get_device_profile()
+            dev_summary = None
+            if isinstance(cached_prof, dict):
+                dev_summary = (
+                    f"{cached_prof.get('manufacturer')} {cached_prof.get('model')} | "
+                    f"{cached_prof.get('os_name')} | CPU: {cached_prof.get('cpu_name')} | "
+                    f"RAM: {cached_prof.get('ram_total_gb')} GB | GPU: {cached_prof.get('gpu_name')}"
                 )
-            ]
-            for h in history_rows[:-1]:
-                msgs.append(NormalizedMessage(role=h["role"], content=h["content"]))
-            msgs.append(NormalizedMessage(role="user", content=user_text))
 
-            candidates = (
-                self.plugin_manager.get_active_chat_candidates()
-                if self.plugin_manager is not None
-                else []
+            orch = await self.orchestrator.run(
+                user_text=user_text,
+                history=history_rows[:-1],
+                attachment_text=attachment_text,
+                device_summary=dev_summary,
             )
-            answered = False
-            structured_errors: list[dict[str, Any]] = []
-            last_err = ""
-            if candidates:
-                for idx, (entry, prov, model_name) in enumerate(candidates):
-                    start = time.perf_counter()
-                    try:
-                        resp = await asyncio.wait_for(
-                            prov.chat(msgs, model_name, temperature=0.4, timeout=22.0),
-                            timeout=25.0,
+            if orch is not None:
+                for tr in orch.get("traces") or []:
+                    steps.append(AgentStepTrace.model_validate(tr))
+
+                if orch.get("ok") and orch.get("kind") == "approval":
+                    planned = [
+                        PendingActionStep(
+                            tool=str(s["tool"]),
+                            label=str(s["label"]),
+                            args=s.get("args") or {},
                         )
-                        if self.plugin_manager is not None:
-                            self.plugin_manager.record_runtime_status(
-                                entry.provider_id,
-                                status="connected_working",
-                                error=None,
-                            )
-                        used_fallback = idx > 0
-                        fallback_note = (
-                            f"\n\n*(Answered using fallback model **{entry.display_name} · `{resp.model}`** because the primary provider failed.)*"
-                            if used_fallback
-                            else f"\n\n*({entry.display_name} · `{resp.model}`)*"
-                        )
-                        steps.append(
-                            AgentStepTrace(
-                                step_id=f"st_{uuid.uuid4().hex[:8]}",
-                                tool=f"llm:{entry.provider_id}",
-                                friendly_label=f"Answered using {entry.display_name} ({resp.model})"
-                                + (" [fallback]" if used_fallback else ""),
-                                status="DONE",
-                                duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
-                                summary="Local private" if entry.is_local else "Cloud plugin (user-enabled)",
-                                reason="Fallback after earlier provider failed." if used_fallback else "Selected from your enabled AI model plugins.",
-                                technical={
-                                    "model": resp.model,
-                                    "provider": entry.provider_id,
-                                    "is_local": entry.is_local,
-                                    "fallback": used_fallback,
-                                },
-                            )
-                        )
-                        spoken = re.sub(r"\s+", " ", resp.content).strip()[:220]
-                        result = AgentTurnResult(
-                            conversation_id=conversation_id,
-                            task_id=task_id,
-                            assistant_message=resp.content + fallback_note,
-                            spoken_summary=spoken,
-                            status="COMPLETED",
-                            verified=True,
-                            steps=steps,
-                        )
-                        answered = True
-                        break
-                    except ModelProviderError as exc:
-                        d = exc.to_dict()
-                        structured_errors.append(d)
-                        last_err = (
-                            f"{entry.display_name} (`{d['model']}`): **`{d['category']}`**"
-                            + (f" HTTP `{d['http_status']}`" if d.get("http_status") else "")
-                            + f" — {d['safe_message']}"
-                        )
-                        if self.plugin_manager is not None:
-                            self.plugin_manager.record_runtime_status(
-                                entry.provider_id,
-                                status=d["category"],
-                                error=f"[{d['category']}] " + (f"HTTP {d['http_status']}: " if d.get("http_status") else "") + d["safe_message"],
-                            )
-                        steps.append(
-                            AgentStepTrace(
-                                step_id=f"st_{uuid.uuid4().hex[:8]}",
-                                tool=f"llm:{entry.provider_id}",
-                                friendly_label=f"Failed: {entry.display_name} ({d['model']}) — {d['category']}",
-                                status="FAILED",
-                                duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
-                                summary=d["safe_message"][:160],
-                                reason=d.get("suggested_resolution") or "Trying next enabled model plugin if available.",
-                                technical=d,
-                            )
-                        )
-                    except Exception as exc:
-                        last_err = f"{entry.display_name} (`{model_name}`): `{type(exc).__name__}`"
-                        if self.plugin_manager is not None:
-                            self.plugin_manager.record_runtime_status(
-                                entry.provider_id,
-                                status="timeout" if isinstance(exc, asyncio.TimeoutError) else "unknown_error",
-                                error=type(exc).__name__,
-                            )
-                        steps.append(
-                            AgentStepTrace(
-                                step_id=f"st_{uuid.uuid4().hex[:8]}",
-                                tool=f"llm:{entry.provider_id}",
-                                friendly_label=f"Tried {entry.display_name} ({model_name})",
-                                status="FAILED",
-                                duration_ms=round((time.perf_counter() - start) * 1000.0, 1),
-                                summary=f"Unavailable ({type(exc).__name__})",
-                                reason="Trying next enabled model plugin if available.",
-                                technical={"error": type(exc).__name__, "provider": entry.provider_id},
-                            )
-                        )
+                        for s in (orch.get("planned_steps") or [])
+                    ]
+                    approval = ApprovalCard(
+                        task_id=task_id,
+                        title=str(orch["title"]),
+                        what_will_change=str(orch["what_will_change"]),
+                        why_needed=str(orch["why_needed"]),
+                        possible_consequences=str(orch["possible_consequences"]),
+                        reversible=bool(orch.get("reversible", True)),
+                        objective_type=str(orch.get("objective_type") or "action"),
+                        planned_steps=planned,
+                    )
+                    tag = (
+                        f"\n\n*({orch.get('provider')} · `{orch.get('model')}`"
+                        + (" [fallback]" if orch.get("fallback") else "")
+                        + ")*"
+                    )
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=str(orch["answer"]) + tag,
+                        spoken_summary=str(orch.get("spoken_summary") or "Please review and approve the step below."),
+                        status="WAITING_APPROVAL",
+                        verified=False,
+                        steps=steps,
+                        approval=approval,
+                        suggested_followups=list(orch.get("suggested_followups") or []),
+                    )
+                elif orch.get("ok"):
+                    tag = (
+                        f"\n\n*(Answered using fallback model **{orch.get('provider')} · `{orch.get('model')}`** because the primary provider failed.)*"
+                        if orch.get("fallback")
+                        else f"\n\n*({orch.get('provider')} · `{orch.get('model')}`)*"
+                    )
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=str(orch["answer"]) + tag,
+                        spoken_summary=str(orch.get("spoken_summary") or ""),
+                        status="COMPLETED",
+                        verified=True,
+                        steps=steps,
+                        suggested_followups=list(orch.get("suggested_followups") or []),
+                    )
+                else:
+                    structured_errors = list(orch.get("errors") or [])
+                    fix_hints = [e["suggested_resolution"] for e in structured_errors if e.get("suggested_resolution")]
+                    hint_block = ("\n**Recommended fix:** " + fix_hints[0]) if fix_hints else ""
+                    err_lines = "\n".join(
+                        f"- **{e.get('provider')}** (`{e.get('model')}`) — `{e.get('category')}`"
+                        + (f" HTTP `{e['http_status']}`" if e.get("http_status") else "")
+                        + f": {e.get('safe_message')}"
+                        for e in structured_errors
+                    ) or "- No enabled AI model plugin responded."
+                    msg = (
+                        f"Your enabled AI model(s) failed to generate a reply:\n\n"
+                        f"{err_lines}\n"
+                        f"{hint_block}\n\n"
+                        "**Diagnostic tools still work independently** — ask me to check your **camera**, **Wi-Fi**, **ISP**, **Bluetooth**, **SSD health**, **UI controls**, or **top RAM apps** anytime even with zero AI models connected."
+                    )
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=msg,
+                        spoken_summary="Your enabled AI model failed to generate a reply. I put the exact error reason and fix in the chat. Diagnostic tools still work independently.",
+                        status="FAILED",
+                        verified=False,
+                        steps=steps,
+                        suggested_followups=["Why isn't Gemini working?", "Check my camera", "Check my Wi-Fi adapter"],
+                    )
             else:
+                # Zero enabled provider plugins -> try local ModelGateway fallback
+                msgs: list[NormalizedMessage] = [
+                    NormalizedMessage(
+                        role="system",
+                        content=(
+                            "You are AURA, a friendly, concise, helpful AI laptop & problem-solving assistant. "
+                            "Answer the user's exact question directly in plain English. "
+                            "Never claim you performed an action or accessed a file/email unless a tool actually did."
+                        ),
+                    )
+                ]
+                for h in history_rows[:-1]:
+                    msgs.append(NormalizedMessage(role=h["role"], content=h["content"]))
+                msgs.append(NormalizedMessage(role="user", content=user_text))
+
                 start = time.perf_counter()
                 try:
                     resp, _ = await asyncio.wait_for(
@@ -1588,9 +1626,7 @@ class AuraHeadAgent:
                         verified=True,
                         steps=steps,
                     )
-                    answered = True
                 except Exception as exc:
-                    last_err = type(exc).__name__
                     steps.append(
                         AgentStepTrace(
                             step_id=f"st_{uuid.uuid4().hex[:8]}",
@@ -1602,32 +1638,20 @@ class AuraHeadAgent:
                             technical={"error": type(exc).__name__},
                         )
                     )
-
-            if not answered:
-                fix_hints = [e["suggested_resolution"] for e in structured_errors if e.get("suggested_resolution")]
-                hint_block = ("\n**Recommended fix:** " + fix_hints[0]) if fix_hints else ""
-                err_lines = "\n".join(
-                    f"- **{e['provider']}** (`{e['model']}`) — `{e['category']}`"
-                    + (f" HTTP `{e['http_status']}`" if e.get("http_status") else "")
-                    + f": {e['safe_message']}"
-                    for e in structured_errors
-                ) or f"- {last_err or 'No enabled AI model plugin.'}"
-                msg = (
-                    f"Your enabled AI model(s) failed to generate a reply:\n\n"
-                    f"{err_lines}\n"
-                    f"{hint_block}\n\n"
-                    "**Diagnostic tools still work independently** — ask me to check your **camera**, **Wi-Fi**, **ISP**, **Bluetooth**, **SSD health**, or **top RAM apps** anytime even with zero AI models connected."
-                )
-                result = AgentTurnResult(
-                    conversation_id=conversation_id,
-                    task_id=task_id,
-                    assistant_message=msg,
-                    spoken_summary="Your enabled AI model failed to generate a reply. I put the exact error reason and fix in the chat. Diagnostic tools still work independently.",
-                    status="FAILED",
-                    verified=False,
-                    steps=steps,
-                    suggested_followups=["Why isn't Gemini working?", "Check my camera", "Check my Wi-Fi adapter"],
-                )
+                    msg = (
+                        f"No enabled AI model responded right now (`{type(exc).__name__}`).\n\n"
+                        "**Diagnostic tools still work independently** — ask me to check your **camera**, **Wi-Fi**, **ISP**, **Bluetooth**, **SSD health**, **UI controls**, or **top RAM apps** anytime."
+                    )
+                    result = AgentTurnResult(
+                        conversation_id=conversation_id,
+                        task_id=task_id,
+                        assistant_message=msg,
+                        spoken_summary="No enabled AI model responded right now, but my diagnostic tools still work independently.",
+                        status="FAILED",
+                        verified=False,
+                        steps=steps,
+                        suggested_followups=["Why isn't Gemini working?", "Check my camera", "Check my Wi-Fi adapter"],
+                    )
 
         # Persist task & assistant reply
         result.latency_ms = round((time.perf_counter() - turn_start) * 1000.0, 1)
