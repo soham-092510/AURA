@@ -603,7 +603,12 @@ class ProviderPluginManager:
         states = [self._effective_state(e) for e in PROVIDER_CATALOG]
         active_states = [s for s in states if s["enabled"] and s["ready"]]
 
-        def _sort_key(s: dict[str, Any]) -> tuple[int, int]:
+        def _sort_key(s: dict[str, Any]) -> tuple[int, int, int]:
+            bad_auth_rank = (
+                1
+                if s["last_status"] in ("invalid_credentials", "quota_billing")
+                else 0
+            )
             role_rank = {
                 "primary": 0,
                 "fast": 1,
@@ -613,7 +618,7 @@ class ProviderPluginManager:
             }.get(str(s["role"]), 3)
             # Prefer already-verified connected_working providers on ties
             health_rank = 0 if s["last_status"] == "connected_working" else 1
-            return (role_rank, health_rank)
+            return (bad_auth_rank, role_rank, health_rank)
 
         active_states.sort(key=_sort_key)
         out: list[tuple[ProviderCatalogEntry, LLMProvider, str]] = []

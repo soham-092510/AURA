@@ -159,3 +159,102 @@ def test_orchestrator_rejects_unlisted_approval_tool_and_dedups() -> None:
     )
     orch = AgenticOrchestrator(plugin_manager=None, tool_executor=ex)
     assert asyncio.run(orch.run(user_text="hi", history=[])) is None
+
+
+def test_classify_http_error_extracts_clean_json_message() -> None:
+    from aura_core.models.providers.base import classify_http_error
+
+    raw = json.dumps({
+        "error": {
+            "message": "Incorrect API key provided: key_fknr********824t.",
+            "type": "invalid_request_error",
+            "code": "invalid_api_key",
+        }
+    })
+    info = classify_http_error(
+        provider="openai",
+        model="gpt-4o-mini",
+        status_code=401,
+        raw_body=raw,
+        api_key="key_fknr123456789824t",
+    )
+    assert info["category"] == "invalid_credentials"
+    assert "\n" not in info["safe_message"]
+    assert "{" not in info["safe_message"]
+    assert "sk-" in info["suggested_resolution"]
+
+
+def test_orchestrator_rotates_to_alternate_gemini_model_on_503(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _make_client(tmp_path)
+    client.patch("/api/v1/providers/ollama", json={"enabled": False})
+    client.post("/api/v1/providers/gemini/connect", json={"api_key": "AIzaSyMOCK12345678", "enable": True})
+    client.patch("/api/v1/providers/gemini", json={"role": "primary", "selected_model": "gemini-3.5-flash-lite"})
+
+    seen_urls: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        url = str(req.url)
+        seen_urls.append(url)
+        if "gemini-3.5-flash-lite" in url:
+            return httpx.Response(
+                503,
+                json={"error": {"status": "UNAVAILABLE", "message": "Temporary spike"}},
+            )
+        reply = json.dumps({
+            "action": "final",
+            "answer": "Recovered cleanly on backup Gemini model.",
+            "spoken_summary": "Answered on backup Gemini model.",
+            "suggested_followups": [],
+        })
+        return httpx.Response(
+            200,
+            json={"modelVersion": "gemini-3.1-flash-lite", "candidates": [{"content": {"parts": [{"text": reply}]}}]},
+        )
+
+    _patch_httpx(monkeypatch, handler)
+    r = client.post(
+        "/api/v1/agent/message",
+        json={"message": "Explain what causes frame drops when recording video."},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "COMPLETED"
+    assert "Recovered cleanly" in body["assistant_message"]
+    assert "gemini-3.1-flash-lite" in body["assistant_message"]
+    assert any("gemini-3.1-flash-lite" in u for u in seen_urls)
+
+
+def test_orchestrator_skips_model_rotation_on_401(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = _make_client(tmp_path)
+    client.patch("/api/v1/providers/ollama", json={"enabled": False})
+    client.post("/api/v1/providers/openai/connect", json={"api_key": "key_wrong_format_1234", "enable": True})
+    client.patch("/api/v1/providers/openai", json={"role": "primary", "selected_model": "gpt-4o-mini"})
+
+    calls = {"openai": 0, "ollama_probe": 0}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "api.openai.com" in str(req.url):
+            calls["openai"] += 1
+        elif "/api/tags" in str(req.url):
+            calls["ollama_probe"] += 1
+        return httpx.Response(
+            401,
+            json={"error": {"code": "invalid_api_key", "message": "Incorrect API key provided."}},
+        )
+
+    _patch_httpx(monkeypatch, handler)
+    r = client.post(
+        "/api/v1/agent/message",
+        json={"message": "Explain how TCP congestion control works."},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "FAILED"
+    assert calls["openai"] == 1
+    assert calls["ollama_probe"] == 1
+    assert "sk-" in body["assistant_message"]
+    assert "{\n" not in body["assistant_message"]

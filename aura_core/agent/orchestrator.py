@@ -116,56 +116,126 @@ class AgenticOrchestrator:
             candidates.sort(key=lambda item: 0 if item[0].provider_id == preferred_provider_id else 1)
 
         errors: list[dict[str, Any]] = []
+        used_ids: set[str] = set()
+
+        def _model_candidates(entry: Any, primary_model: str) -> list[str]:
+            """Build ordered unique model list: selected model first, then fast alternates."""
+            ordered: list[str] = []
+            for m in [primary_model, *list(getattr(entry, "suggested_models", []) or [])]:
+                clean = str(m or "").strip()
+                if clean and clean not in ordered:
+                    ordered.append(clean)
+            return ordered[:3]
+
+        async def _try_provider(
+            entry: Any,
+            prov: Any,
+            primary_model: str,
+            *,
+            per_call_timeout: float,
+            allow_model_rotation: bool,
+        ) -> tuple[dict[str, Any] | None, str | None, str | None, str | None]:
+            models_to_try = _model_candidates(entry, primary_model) if allow_model_rotation else [primary_model]
+            for m_idx, model_name in enumerate(models_to_try):
+                try:
+                    resp = await asyncio.wait_for(
+                        prov.chat(
+                            messages,
+                            model_name,
+                            temperature=0.2,
+                            json_mode=True,
+                            timeout=per_call_timeout,
+                        ),
+                        timeout=per_call_timeout + 3.0,
+                    )
+                    self.plugin_manager.record_runtime_status(  # type: ignore[union-attr]
+                        entry.provider_id, status="connected_working", error=None
+                    )
+                    parsed = _extract_json_object(resp.content)
+                    if parsed is None:
+                        parsed = {
+                            "action": "final",
+                            "answer": resp.content.strip(),
+                            "spoken_summary": re.sub(r"\s+", " ", resp.content).strip()[:200],
+                            "suggested_followups": [],
+                        }
+                    if m_idx > 0:
+                        parsed["_model_rotated"] = True
+                    return parsed, entry.provider_id, entry.display_name, resp.model
+                except ModelProviderError as exc:
+                    d = exc.to_dict()
+                    errors.append(d)
+                    self.plugin_manager.record_runtime_status(  # type: ignore[union-attr]
+                        entry.provider_id,
+                        status=d["category"],
+                        error=f"[{d['category']}] "
+                        + (f"HTTP {d['http_status']}: " if d.get("http_status") else "")
+                        + d["safe_message"],
+                    )
+                    # Never waste calls rotating models when the API key/billing itself is rejected
+                    if d["category"] in ("invalid_credentials", "quota_billing"):
+                        break
+                    continue
+                except Exception as exc:
+                    cat = "timeout" if isinstance(exc, asyncio.TimeoutError) else "unknown_error"
+                    errors.append(
+                        {
+                            "provider": entry.provider_id,
+                            "model": model_name,
+                            "category": cat,
+                            "http_status": None,
+                            "safe_message": (
+                                f"Request timed out after {per_call_timeout:.0f}s."
+                                if cat == "timeout"
+                                else type(exc).__name__
+                            ),
+                            "retryable": cat == "timeout",
+                            "suggested_resolution": "Retry shortly or switch to a faster model.",
+                        }
+                    )
+                    self.plugin_manager.record_runtime_status(  # type: ignore[union-attr]
+                        entry.provider_id,
+                        status=cat,
+                        error=type(exc).__name__,
+                    )
+                    continue
+            return None, None, None, None
+
         for entry, prov, model_name in candidates:
+            used_ids.add(entry.provider_id)
+            timeout_s = 32.0 if entry.is_local else 18.0
+            parsed, pid, disp, model_used = await _try_provider(
+                entry,
+                prov,
+                model_name,
+                per_call_timeout=timeout_s,
+                allow_model_rotation=not entry.is_local,
+            )
+            if parsed is not None and pid is not None:
+                return parsed, pid, disp, model_used, errors
+
+        # Last-resort privacy-safe fallback: if all cloud providers failed, try local Ollama automatically
+        if "ollama" not in used_ids and hasattr(self.plugin_manager, "_build_client"):
             try:
-                resp = await asyncio.wait_for(
-                    prov.chat(
-                        messages,
-                        model_name,
-                        temperature=0.2,
-                        json_mode=True,
-                        timeout=20.0,
-                    ),
-                    timeout=23.0,
-                )
-                self.plugin_manager.record_runtime_status(
-                    entry.provider_id, status="connected_working", error=None
-                )
-                parsed = _extract_json_object(resp.content)
-                if parsed is None:
-                    # Graceful wrap if the model answered directly in plain prose
-                    parsed = {
-                        "action": "final",
-                        "answer": resp.content.strip(),
-                        "spoken_summary": re.sub(r"\s+", " ", resp.content).strip()[:200],
-                        "suggested_followups": [],
-                    }
-                return parsed, entry.provider_id, entry.display_name, resp.model, errors
-            except ModelProviderError as exc:
-                d = exc.to_dict()
-                errors.append(d)
-                self.plugin_manager.record_runtime_status(
-                    entry.provider_id,
-                    status=d["category"],
-                    error=f"[{d['category']}] " + (f"HTTP {d['http_status']}: " if d.get("http_status") else "") + d["safe_message"],
-                )
-            except Exception as exc:
-                errors.append(
-                    {
-                        "provider": entry.provider_id,
-                        "model": model_name,
-                        "category": "timeout" if isinstance(exc, asyncio.TimeoutError) else "unknown_error",
-                        "http_status": None,
-                        "safe_message": type(exc).__name__,
-                        "retryable": False,
-                        "suggested_resolution": "Check provider health in Models & Keys.",
-                    }
-                )
-                self.plugin_manager.record_runtime_status(
-                    entry.provider_id,
-                    status="timeout" if isinstance(exc, asyncio.TimeoutError) else "unknown_error",
-                    error=type(exc).__name__,
-                )
+                from aura_core.models.plugin_manager import CATALOG_MAP
+
+                ollama_entry = CATALOG_MAP.get("ollama")
+                if ollama_entry is not None:
+                    o_client, o_model = self.plugin_manager._build_client(ollama_entry)
+                    reachable, count = await o_client.health_check()
+                    if reachable and count > 0:
+                        parsed, pid, disp, model_used = await _try_provider(
+                            ollama_entry,
+                            o_client,
+                            o_model,
+                            per_call_timeout=35.0,
+                            allow_model_rotation=False,
+                        )
+                        if parsed is not None and pid is not None:
+                            return parsed, pid, disp, model_used, errors
+            except Exception:
+                pass
+
         return None, None, None, None, errors
 
     async def run(
@@ -216,6 +286,8 @@ class AgenticOrchestrator:
                     return {"ok": False, "errors": last_errors, "traces": traces}
                 break
 
+            if parsed.pop("_model_rotated", False):
+                used_fallback = True
             if first_pid is None:
                 first_pid = pid
                 if errs:

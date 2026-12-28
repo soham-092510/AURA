@@ -1559,19 +1559,24 @@ class AuraHeadAgent:
                     )
                 else:
                     structured_errors = list(orch.get("errors") or [])
-                    fix_hints = [e["suggested_resolution"] for e in structured_errors if e.get("suggested_resolution")]
+                    # Keep only the latest failure per provider so rotated retries don't spam the user
+                    dedup_by_provider: dict[str, dict[str, Any]] = {}
+                    for e in structured_errors:
+                        dedup_by_provider[str(e.get("provider") or "unknown")] = e
+                    shown_errors = list(dedup_by_provider.values())
+                    fix_hints = [e["suggested_resolution"] for e in shown_errors if e.get("suggested_resolution")]
                     hint_block = ("\n**Recommended fix:** " + fix_hints[0]) if fix_hints else ""
                     err_lines = "\n".join(
                         f"- **{e.get('provider')}** (`{e.get('model')}`) — `{e.get('category')}`"
                         + (f" HTTP `{e['http_status']}`" if e.get("http_status") else "")
                         + f": {e.get('safe_message')}"
-                        for e in structured_errors
+                        for e in shown_errors
                     ) or "- No enabled AI model plugin responded."
                     msg = (
-                        f"Your enabled AI model(s) failed to generate a reply:\n\n"
+                        f"Your AI models could not respond right now:\n\n"
                         f"{err_lines}\n"
                         f"{hint_block}\n\n"
-                        "**Diagnostic tools still work independently** — ask me to check your **camera**, **Wi-Fi**, **ISP**, **Bluetooth**, **SSD health**, **UI controls**, or **top RAM apps** anytime even with zero AI models connected."
+                        "**Your diagnostic tools still work without an AI model** — ask me to check your **camera**, **Wi-Fi**, **ISP**, **Bluetooth**, **SSD health**, **UI controls**, or **top RAM apps** anytime."
                     )
                     result = AgentTurnResult(
                         conversation_id=conversation_id,

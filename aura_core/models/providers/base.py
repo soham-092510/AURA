@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -34,6 +35,30 @@ def redact_secrets(text: str, extra_secrets: tuple[str, ...] = ()) -> str:
     return out.strip()
 
 
+def _extract_clean_error_message(raw_body: str, api_key: str = "") -> str:
+    """Extract a readable 1-line error message from JSON provider error envelopes."""
+    text = str(raw_body or "").strip()
+    if text.startswith("{"):
+        try:
+            data = json.loads(text)
+            if isinstance(data, dict):
+                err = data.get("error")
+                if isinstance(err, dict):
+                    msg = str(err.get("message") or "").strip()
+                    status = str(err.get("status") or err.get("code") or "").strip()
+                    if msg:
+                        text = f"{status}: {msg}".strip(": ") if status and status.lower() not in msg.lower() else msg
+                elif isinstance(err, str) and err.strip():
+                    text = err.strip()
+                elif data.get("message"):
+                    text = str(data["message"]).strip()
+        except Exception:
+            pass
+    # Collapse excess whitespace/newlines so chat error lines stay crisp and readable
+    text = re.sub(r"\s+", " ", text).strip()
+    return redact_secrets(text[:360], (api_key,))
+
+
 def classify_http_error(
     *,
     provider: str,
@@ -43,7 +68,7 @@ def classify_http_error(
     api_key: str = "",
 ) -> dict[str, Any]:
     """Map an HTTP status + provider JSON body into a safe structured error dictionary."""
-    safe_body = redact_secrets(raw_body[:400], (api_key,))
+    safe_body = _extract_clean_error_message(raw_body, api_key)
     low = safe_body.lower()
 
     if status_code in (401, 403):
@@ -54,11 +79,17 @@ def classify_http_error(
                 "safe_message": safe_body or f"HTTP {status_code}: quota or billing issue.",
                 "suggested_resolution": f"Check billing/quota limits on your {provider} dashboard.",
             }
+        resolution = f"Verify your {provider} API key is valid and enabled for this API."
+        if "openai" in provider.lower() and api_key and not api_key.startswith("sk-"):
+            resolution = (
+                "Your saved OpenAI key doesn't start with 'sk-'. Replace it with a real OpenAI key "
+                "from platform.openai.com/api-keys, or turn OpenAI OFF in Models & Keys."
+            )
         return {
             "category": ERROR_INVALID_CREDENTIALS,
             "retryable": False,
             "safe_message": safe_body or f"HTTP {status_code}: authentication rejected.",
-            "suggested_resolution": f"Verify your {provider} API key is valid and enabled for this API.",
+            "suggested_resolution": resolution,
         }
 
     if status_code == 404:
