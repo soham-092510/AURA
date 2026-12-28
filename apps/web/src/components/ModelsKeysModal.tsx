@@ -16,9 +16,10 @@ import { api, type ProviderPlugin } from "../api";
 
 interface Props {
   onClose: () => void;
+  onProvidersChanged?: () => void;
 }
 
-export function ModelsKeysModal({ onClose }: Props) {
+export function ModelsKeysModal({ onClose, onProvidersChanged }: Props) {
   const [providers, setProviders] = useState<ProviderPlugin[]>([]);
   const [storageBackend, setStorageBackend] = useState("windows_dpapi");
   const [loading, setLoading] = useState(true);
@@ -61,7 +62,11 @@ export function ModelsKeysModal({ onClose }: Props) {
     const rawKey = (keyDrafts[p.provider_id] ?? "").trim();
     if (!rawKey) return;
     setBusyId(p.provider_id);
-    setFeedback((f) => ({ ...f, [p.provider_id]: { ok: true, msg: "Saving securely…" } }));
+    setStageLogs((s) => ({ ...s, [p.provider_id]: [] }));
+    setFeedback((f) => ({
+      ...f,
+      [p.provider_id]: { ok: true, msg: "Saving securely & testing connection…" },
+    }));
     try {
       const res = await api.connectProviderKey(p.provider_id, {
         api_key: rawKey,
@@ -71,10 +76,27 @@ export function ModelsKeysModal({ onClose }: Props) {
       // Immediately clear plaintext draft from memory/DOM!
       setKeyDrafts((d) => ({ ...d, [p.provider_id]: "" }));
       replaceProvider(res.provider);
+      // Automatically run real auth → model → generation test so setup is truly 1 click!
+      const testRes = await api.testProvider(p.provider_id);
+      replaceProvider(testRes.provider);
+      if (testRes.models.length > 0) {
+        setDiscovered((prev) => ({ ...prev, [p.provider_id]: testRes.models }));
+      }
+      if (testRes.stages) {
+        setStageLogs((s) => ({ ...s, [p.provider_id]: testRes.stages ?? [] }));
+      }
+      const det = testRes.error_detail;
       setFeedback((f) => ({
         ...f,
-        [p.provider_id]: { ok: true, msg: "Key encrypted & plugin turned ON. Click Test to verify." },
+        [p.provider_id]: {
+          ok: testRes.ok,
+          msg: testRes.ok
+            ? `Saved & Ready! Replied "${testRes.generation_sample ?? "OK"}" in ${Math.round(testRes.latency_ms ?? 0)} ms. You won't need to enter this key again.`
+            : `Key saved, but test failed: ${det?.http_status ? `HTTP ${det.http_status} · ` : ""}${det?.safe_message ?? testRes.error ?? "Check key or model."}`,
+          resolution: det?.suggested_resolution,
+        },
       }));
+      onProvidersChanged?.();
     } catch (err) {
       setFeedback((f) => ({
         ...f,
@@ -90,6 +112,7 @@ export function ModelsKeysModal({ onClose }: Props) {
     try {
       const res = await api.updateProvider(p.provider_id, { enabled: !p.enabled });
       replaceProvider(res.provider);
+      onProvidersChanged?.();
       setFeedback((f) => ({
         ...f,
         [p.provider_id]: {
@@ -139,6 +162,7 @@ export function ModelsKeysModal({ onClose }: Props) {
         setStageLogs((s) => ({ ...s, [p.provider_id]: res.stages ?? [] }));
       }
       const det = res.error_detail;
+      onProvidersChanged?.();
       setFeedback((f) => ({
         ...f,
         [p.provider_id]: {
@@ -164,6 +188,7 @@ export function ModelsKeysModal({ onClose }: Props) {
     try {
       const res = await api.deleteProviderKey(p.provider_id);
       replaceProvider(res.provider);
+      onProvidersChanged?.();
       setFeedback((f) => ({
         ...f,
         [p.provider_id]: { ok: true, msg: "Stored key removed and plugin turned OFF." },
@@ -342,7 +367,7 @@ export function ModelsKeysModal({ onClose }: Props) {
                         onClick={() => void handleSaveKey(p)}
                         className="aura-btn-primary px-3 py-1.5 text-xs disabled:opacity-45"
                       >
-                        {p.has_key ? "Replace key" : "Save key"}
+                        {isBusy ? "Saving…" : p.has_key ? "Update & Verify" : "Save & Verify"}
                       </button>
                       {p.has_key && p.key_source !== "env" && (
                         <button

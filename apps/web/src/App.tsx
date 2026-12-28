@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  HelpCircle,
   KeyRound,
   Laptop,
   Menu,
@@ -31,6 +32,7 @@ import {
 import { api } from "./api";
 import { AmbientBackdrop } from "./components/AmbientBackdrop";
 import { AuraOrb, type OrbState } from "./components/AuraOrb";
+import { CommandsGuideModal } from "./components/CommandsGuideModal";
 import { FreezeOverlay } from "./components/FreezeOverlay";
 import { ModelsKeysModal } from "./components/ModelsKeysModal";
 import { ThemeStudioView } from "./components/ThemeStudioView";
@@ -175,7 +177,9 @@ export function App() {
 
   const [themeOpen, setThemeOpen] = useState(false);
   const [modelsOpen, setModelsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [deviceOpen, setDeviceOpen] = useState(false);
+  const [activeModelLabel, setActiveModelLabel] = useState<string | null>(null);
   const [deviceProfile, setDeviceProfile] = useState<Record<string, unknown> | null>(null);
   const [deviceLoading, setDeviceLoading] = useState(false);
   const [autonomy, setAutonomy] = useState<"STRICT" | "GUIDED" | "TRUSTED" | "TURBO">("GUIDED");
@@ -205,11 +209,29 @@ export function App() {
     }
   }, []);
 
+  const refreshProviderStatus = useCallback(async () => {
+    try {
+      const res = await api.listProviders();
+      const ready =
+        res.providers.find(
+          (p) => p.enabled && !p.is_local && p.has_key && p.last_status === "connected_working",
+        ) ??
+        res.providers.find((p) => p.enabled && !p.is_local && p.has_key) ??
+        res.providers.find((p) => p.enabled && p.is_local && p.last_status === "connected_working");
+      setActiveModelLabel(
+        ready ? `${ready.display_name} · ${ready.selected_model}` : null,
+      );
+    } catch {
+      // ignore offline transiently
+    }
+  }, []);
+
   useEffect(() => {
     void refreshHealth();
+    void refreshProviderStatus();
     void loadConversations();
     void api.getAgentState().then((s) => setAutonomy(s.autonomy_level)).catch(() => {});
-  }, [refreshHealth, loadConversations]);
+  }, [refreshHealth, refreshProviderStatus, loadConversations]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -338,6 +360,57 @@ export function App() {
     },
   );
 
+  // Global Escape kill-switch (closes overlays first, otherwise halts voice/task instantly)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (editingId) return;
+      if (guideOpen) {
+        setGuideOpen(false);
+        return;
+      }
+      if (modelsOpen) {
+        setModelsOpen(false);
+        return;
+      }
+      if (themeOpen) {
+        setThemeOpen(false);
+        return;
+      }
+      if (deviceOpen) {
+        setDeviceOpen(false);
+        return;
+      }
+      if (freezeOverlay.active) {
+        handleResumeFromFreeze();
+        return;
+      }
+      if (busy || voice.isListening || voice.isSpeaking) {
+        e.preventDefault();
+        voice.stopSpeaking();
+        voice.stopListening();
+        triggerFreeze("ESC");
+        if (activeTaskId) {
+          void api.cancelAgentTask(activeTaskId).catch(() => {});
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    editingId,
+    guideOpen,
+    modelsOpen,
+    themeOpen,
+    deviceOpen,
+    freezeOverlay.active,
+    busy,
+    voice,
+    activeTaskId,
+    triggerFreeze,
+    handleResumeFromFreeze,
+  ]);
+
   const openConversation = async (id: string) => {
     setError(null);
     setMobileDrawer(false);
@@ -429,6 +502,7 @@ export function App() {
 
   const handleStop = async () => {
     voice.stopSpeaking();
+    voice.stopListening();
     triggerFreeze("STOP");
     if (activeTaskId) {
       await api.cancelAgentTask(activeTaskId);
@@ -749,11 +823,12 @@ export function App() {
                 <span className="hidden sm:inline">{voice.continuousSession ? "Live Mic" : "Voice Live"}</span>
               </button>
 
-              {voice.isSpeaking && (
+              {(busy || voice.isSpeaking || voice.isListening) && (
                 <button
                   type="button"
-                  onClick={() => triggerFreeze("STOP")}
-                  className="aura-badge aura-badge-warn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium"
+                  onClick={() => void handleStop()}
+                  title="Stop immediately (or press Esc)"
+                  className="inline-flex items-center gap-1 rounded-full border border-rose-500/50 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-300"
                 >
                   <Square className="h-3 w-3 fill-current" />
                   Stop
@@ -771,6 +846,24 @@ export function App() {
                 ) : (
                   <VolumeX className="h-3.5 w-3.5 opacity-60" />
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuideOpen((v) => !v)}
+                aria-label="Commands and quick setup guide"
+                title="Commands Guide & API Status"
+                className="relative inline-flex items-center gap-1 rounded-full border border-[var(--aura-border)] bg-[var(--aura-surface-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--aura-text)] hover:border-[var(--p-1)]"
+              >
+                <HelpCircle className="h-3.5 w-3.5" style={{ color: "var(--p-1)" }} />
+                <span className="hidden sm:inline">Guide</span>
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    activeModelLabel || health?.ollama_reachable
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                  }`}
+                />
               </button>
               <button
                 type="button"
@@ -821,6 +914,17 @@ export function App() {
                       </button>
                     ))}
                   </div>
+
+                  {!activeModelLabel && !health?.ollama_reachable && (
+                    <button
+                      type="button"
+                      onClick={() => setModelsOpen(true)}
+                      className="aura-well inline-flex items-center gap-2 rounded-full border border-[var(--aura-border)] px-3.5 py-1.5 text-[11px] text-[var(--aura-muted)] transition-colors hover:border-[var(--p-1)] hover:text-[var(--aura-text)]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 text-amber-500" />
+                      Add your API key once to unlock expert AI reasoning
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-5 pb-4">
@@ -1214,9 +1318,29 @@ export function App() {
           )}
         </AnimatePresence>
 
+        {/* Commands & Quick Setup Guide (top-right popover) */}
+        <AnimatePresence>
+          {guideOpen && (
+            <CommandsGuideModal
+              activeModelLabel={
+                activeModelLabel ??
+                (health?.ollama_reachable ? "Local AI (Ollama)" : null)
+              }
+              onClose={() => setGuideOpen(false)}
+              onRunCommand={(cmd) => void sendMessage(cmd)}
+              onOpenModels={() => setModelsOpen(true)}
+            />
+          )}
+        </AnimatePresence>
+
         {/* Theme Studio Modal (keeps ALL 8 styles × 3 appearances × 10 palettes!) */}
         <AnimatePresence>
-          {modelsOpen && <ModelsKeysModal onClose={() => setModelsOpen(false)} />}
+          {modelsOpen && (
+            <ModelsKeysModal
+              onClose={() => setModelsOpen(false)}
+              onProvidersChanged={() => void refreshProviderStatus()}
+            />
+          )}
         </AnimatePresence>
 
         <AnimatePresence>
