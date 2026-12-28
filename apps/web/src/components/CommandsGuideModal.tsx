@@ -31,9 +31,10 @@ const COMMAND_GROUPS = [
     ],
   },
   {
-    title: "See What's On Screen",
+    title: "See & Control Entire Screen",
     icon: Monitor,
     items: [
+      "Analyze my entire screen",
       "What window is open right now?",
       "List buttons in the active window",
     ],

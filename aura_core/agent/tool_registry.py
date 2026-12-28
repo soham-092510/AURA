@@ -118,6 +118,14 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         args_schema={},
     ),
     ToolSpec(
+        name="analyze_screen",
+        permission="P2",
+        friendly_label="Captured and visually analyzed entire primary screen",
+        description="Full-screen visual capture (in-memory JPEG, privacy-guarded against password/banking windows) analyzed by Gemini Vision to see errors, dialogs, and clickable coordinates.",
+        args_schema={"question": "optional string"},
+        is_async=True,
+    ),
+    ToolSpec(
         name="analyze_python_code",
         permission="P1",
         friendly_label="Statically analysed Python code or traceback",
@@ -173,6 +181,7 @@ class AuraToolExecutor:
         self.os_adapter = os_adapter
         self._get_device_profile = get_device_profile
         self._grid_carbon = grid_carbon_intensity
+        self._plugin_manager = None
 
     def get_spec(self, name: str) -> ToolSpec | None:
         return TOOL_MAP.get(name.strip())
@@ -211,6 +220,14 @@ class AuraToolExecutor:
                 out = self.os_adapter.get_active_window_title()
             elif spec.name == "list_ui_controls":
                 out = inspect_active_window_controls(max_elements=35)
+            elif spec.name == "analyze_screen":
+                from aura_core.agent.screen_agent import analyze_entire_screen
+
+                out = await analyze_entire_screen(
+                    str(safe_args.get("question") or "Analyze my entire screen."),
+                    os_adapter=self.os_adapter,
+                    plugin_manager=self._plugin_manager,
+                )
             elif spec.name == "analyze_python_code":
                 out = run_software_diagnostics(
                     code=str(safe_args["code"]) if safe_args.get("code") else None,

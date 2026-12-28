@@ -36,6 +36,7 @@ from aura_core.agent.safe_files import (
     list_safe_folder,
     search_safe_files,
 )
+from aura_core.agent.screen_agent import analyze_entire_screen
 from aura_core.agent.solutions import (
     SolutionComparison,
     compare_camera_solutions,
@@ -46,6 +47,13 @@ from aura_core.agent.tool_registry import AuraToolExecutor
 from aura_core.config import Settings
 from aura_core.device.windows.bluetooth import collect_bluetooth_diagnostics
 from aura_core.device.windows.camera import collect_camera_diagnostics
+from aura_core.device.windows.desktop_control import (
+    capture_full_screen_jpeg_b64,
+    perform_desktop_click,
+    perform_desktop_hotkey,
+    perform_desktop_scroll,
+    perform_desktop_type,
+)
 from aura_core.device.windows.network import collect_network_diagnostics
 from aura_core.device.windows.system_health import collect_system_health
 from aura_core.device.windows.uia import inspect_active_window_controls
@@ -146,6 +154,7 @@ class AuraHeadAgent:
             ).model_dump(mode="json"),
             grid_carbon_intensity=self.settings.grid_carbon_intensity_kg_per_kwh,
         )
+        self.tool_executor._plugin_manager = self.plugin_manager
         self.orchestrator = AgenticOrchestrator(
             plugin_manager=self.plugin_manager,
             tool_executor=self.tool_executor,
@@ -1461,6 +1470,106 @@ class AuraHeadAgent:
                 steps=steps,
             )
 
+        # 14a. Full-screen multimodal vision analysis (open-skydive / HCU style, privacy-guarded)
+        elif re.search(
+            r"\b((?:analy[sz]e|check|read|look\s+at|see|inspect|scan|understand|fix\s+what(?:'s|\s+is)\s+on)\s+(?:my\s+|the\s+)?(?:entire\s+|full\s+|whole\s+)?screen|what(?:'s|\s+is)\s+on\s+my\s+screen)\b",
+            lower,
+        ):
+            t_scr = time.perf_counter()
+            scr = await analyze_entire_screen(
+                user_text,
+                os_adapter=self.os_adapter,
+                plugin_manager=self.plugin_manager,
+            )
+            scr_ms = round((time.perf_counter() - t_scr) * 1000.0, 1)
+            safe_tech = {k: v for k, v in scr.items() if k != "image_b64"}
+            steps.append(
+                AgentStepTrace(
+                    step_id=f"st_{uuid.uuid4().hex[:8]}",
+                    tool="analyze_screen",
+                    friendly_label="Captured & analyzed entire screen (in-memory, privacy-guarded)",
+                    status="DONE" if scr.get("ok") else "FAILED",
+                    duration_ms=scr_ms,
+                    summary=(
+                        f"Vision reply via {scr.get('model')}"
+                        if scr.get("vision_used")
+                        else str(scr.get("error") or "Captured screen metadata")[:140]
+                    ),
+                    reason="Reads visible errors, dialogs, and buttons across your full monitor without saving screenshots to disk.",
+                    technical=safe_tech,
+                )
+            )
+            if scr.get("blocked_privacy"):
+                msg = f"**Privacy Guard:** {scr.get('error')}"
+                result = AgentTurnResult(
+                    conversation_id=conversation_id,
+                    task_id=task_id,
+                    assistant_message=msg,
+                    spoken_summary="I blocked screen capture because the active window looks sensitive.",
+                    status="FAILED",
+                    verified=False,
+                    steps=steps,
+                    suggested_followups=["Switch window and try again", "Check my laptop specs"],
+                )
+            elif scr.get("ok") and scr.get("vision_used"):
+                issues = list(scr.get("detected_issues") or [])
+                issues_block = (
+                    "\n\n**Visible issues:**\n" + "\n".join(f"- {it}" for it in issues)
+                    if issues
+                    else ""
+                )
+                advice_block = f"\n\n**Recommended next steps:**\n{scr['advice']}" if scr.get("advice") else ""
+                rec = scr.get("recommended_action") if isinstance(scr.get("recommended_action"), dict) else {}
+                rec_tool = str(rec.get("tool") or "none").strip()
+                approval = None
+                if rec_tool in ("desktop_click", "desktop_hotkey", "desktop_scroll", "open_application"):
+                    approval = ApprovalCard(
+                        task_id=task_id,
+                        title=str(rec.get("label") or f"Perform {rec_tool}"),
+                        what_will_change=f"Executes `{rec_tool}` with args `{rec.get('args') or {}}` on your desktop.",
+                        why_needed="Suggested directly from your live screen analysis.",
+                        possible_consequences="Interacts with your active window. AURA re-checks the screen afterward to verify the change.",
+                        reversible=True,
+                        objective_type="desktop_action",
+                        planned_steps=[
+                            PendingActionStep(
+                                tool=rec_tool,
+                                label=str(rec.get("label") or rec_tool),
+                                args=rec.get("args") if isinstance(rec.get("args"), dict) else {},
+                            )
+                        ],
+                    )
+                tag = (
+                    f"\n\n*({scr.get('provider')} Vision · `{scr.get('model')}`"
+                    + (" [fallback]" if scr.get("rotated") else "")
+                    + f" · `{scr.get('capture', {}).get('orig_size', '')}`)*"
+                )
+                msg = f"{scr.get('summary')}{issues_block}{advice_block}{tag}"
+                result = AgentTurnResult(
+                    conversation_id=conversation_id,
+                    task_id=task_id,
+                    assistant_message=msg,
+                    spoken_summary=str(scr.get("spoken_summary") or scr.get("summary") or "")[:220],
+                    status="WAITING_APPROVAL" if approval else "COMPLETED",
+                    verified=approval is None,
+                    steps=steps,
+                    approval=approval,
+                    suggested_followups=[str(x) for x in (scr.get("suggested_followups") or [])][:3]
+                    or ["List buttons in the active window", "Analyze my entire screen"],
+                )
+            else:
+                msg = str(scr.get("summary") or scr.get("error") or "Could not analyze screen.")
+                result = AgentTurnResult(
+                    conversation_id=conversation_id,
+                    task_id=task_id,
+                    assistant_message=msg,
+                    spoken_summary="Screen analysis could not complete right now.",
+                    status="UNVERIFIED" if scr.get("ok") else "FAILED",
+                    verified=False,
+                    steps=steps,
+                    suggested_followups=["List buttons in the active window", "Why isn't Gemini working?"],
+                )
+
         # 14b. Read-only Windows UI Automation accessibility tree (HCU/openSkydive semantic perception!)
         elif re.search(r"\b(ui\s+controls?|list\s+buttons?|what\s+buttons?|accessibility\s+tree|clickable\s+elements?|controls?\s+on\s+screen)\b", lower):
             st_uia, uia = self._run_step(
@@ -1809,6 +1918,13 @@ class AuraHeadAgent:
             return ""
 
         # Execute each approved step & verify honestly!
+        before_cap = (
+            capture_full_screen_jpeg_b64(max_width=640, quality=50)
+            if approval.objective_type == "desktop_action"
+            else {"ok": False}
+        )
+        before_hash = before_cap.get("sha256_short") if before_cap.get("ok") else None
+
         steps: list[AgentStepTrace] = []
         all_ok = True
         for ps in approval.planned_steps:
@@ -1829,6 +1945,41 @@ class AuraHeadAgent:
                         str(a.get("root") or "documents"),
                         str(a.get("relative_path") or a.get("path") or a.get("name") or "note.txt"),
                         str(a.get("content") or ""),
+                    ),
+                )
+            elif ps.tool == "desktop_click":
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: perform_desktop_click(
+                        float(a.get("x", 500)),
+                        float(a.get("y", 500)),
+                        button=str(a.get("button") or "left"),
+                        double=bool(a.get("double", False)),
+                    ),
+                )
+            elif ps.tool == "desktop_type":
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: perform_desktop_type(
+                        str(a.get("text") or ""),
+                        press_enter=bool(a.get("press_enter", False)),
+                    ),
+                )
+            elif ps.tool == "desktop_hotkey":
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: perform_desktop_hotkey(str(a.get("combo") or a.get("hotkey") or "")),
+                )
+            elif ps.tool == "desktop_scroll":
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: perform_desktop_scroll(
+                        str(a.get("direction") or "down"),
+                        int(a.get("clicks") or 4),
                     ),
                 )
             elif ps.tool == "open_application":
@@ -1905,6 +2056,33 @@ class AuraHeadAgent:
                     "The problem remains unresolved until Windows detects the camera device."
                 )
                 spoken = "I opened the requested apps, but Windows still sees no camera device."
+        elif all_ok and approval.objective_type == "desktop_action":
+            after_cap = capture_full_screen_jpeg_b64(max_width=640, quality=50)
+            after_hash = after_cap.get("sha256_short") if after_cap.get("ok") else None
+            screen_changed = bool(before_hash and after_hash and before_hash != after_hash)
+            steps.append(
+                AgentStepTrace(
+                    step_id=f"st_{uuid.uuid4().hex[:8]}",
+                    tool="verify_screen_change",
+                    friendly_label="Re-checked screen after desktop action",
+                    status="DONE" if screen_changed else "UNVERIFIED",
+                    summary=(
+                        "Confirmed screen updated after action."
+                        if screen_changed
+                        else "Action sent, though screen pixels looked unchanged."
+                    ),
+                    technical={"before_sha256": before_hash, "after_sha256": after_hash, "changed": screen_changed},
+                )
+            )
+            objective_verified = screen_changed
+            final_status = "COMPLETED" if screen_changed else "ACTION_COMPLETED"
+            approval.status = "EXECUTED"
+            msg = (
+                f"**Done & screen updated** for *{approval.title}*."
+                if screen_changed
+                else f"**Action sent** for *{approval.title}*, though the screen looks unchanged — please double-check or ask me to analyze the screen again."
+            )
+            spoken = "Done, I confirmed the screen changed." if screen_changed else "I sent the action, please check if your screen updated."
         elif all_ok and approval.objective_type in ("app_launch", "uninstall_review"):
             objective_verified = False
             final_status = "ACTION_COMPLETED"

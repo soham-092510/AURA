@@ -318,3 +318,108 @@ class GeminiProvider(LLMProvider):
                 prompt_tokens=usage.get("promptTokenCount"),
                 completion_tokens=usage.get("candidatesTokenCount"),
             )
+
+    async def analyze_image(
+        self,
+        prompt: str,
+        image_b64: str,
+        *,
+        mime_type: str = "image/jpeg",
+        model: str | None = None,
+        system_prompt: str | None = None,
+        json_mode: bool = False,
+        timeout: float = 24.0,
+    ) -> NormalizedLLMResponse:
+        """Analyze a screenshot or image with Gemini multimodal vision (inlineData)."""
+        if not self.is_configured:
+            raise ModelProviderError(
+                "Gemini API key is not configured.",
+                provider=self.provider_name,
+                model=model or self.default_model,
+                category=ERROR_INVALID_CREDENTIALS,
+                suggested_resolution="Add your Gemini API key in Models & Keys.",
+            )
+        chosen = (model or self.default_model).removeprefix("models/").strip()
+        gen_cfg: dict[str, Any] = {"temperature": 0.2}
+        if json_mode:
+            gen_cfg["responseMimeType"] = "application/json"
+        payload: dict[str, Any] = {
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": prompt},
+                        {"inlineData": {"mimeType": mime_type, "data": image_b64}},
+                    ],
+                }
+            ],
+            "generationConfig": gen_cfg,
+        }
+        if system_prompt:
+            payload["systemInstruction"] = {"parts": [{"text": system_prompt}]}
+
+        start = time.perf_counter()
+        try:
+            async with httpx.AsyncClient(timeout=timeout, trust_env=self.trust_env) as client:
+                resp = await client.post(
+                    f"{self.base_url}/models/{chosen}:generateContent",
+                    headers={"x-goog-api-key": self._api_key, "Content-Type": "application/json"},
+                    json=payload,
+                )
+        except httpx.TimeoutException as exc:
+            raise ModelProviderError(
+                f"Gemini vision timed out after {timeout:.0f}s (model: {chosen}).",
+                provider=self.provider_name,
+                model=chosen,
+                category=ERROR_TIMEOUT,
+                retryable=True,
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ModelProviderError(
+                redact_secrets(f"Gemini vision network error: {type(exc).__name__}", (self._api_key,)),
+                provider=self.provider_name,
+                model=chosen,
+                category=ERROR_NETWORK,
+                retryable=True,
+            ) from exc
+
+        if resp.status_code != 200:
+            body_msg = _extract_google_error_message(resp, self._api_key)
+            info = classify_http_error(
+                provider="Google Gemini",
+                model=chosen,
+                status_code=resp.status_code,
+                raw_body=body_msg,
+                api_key=self._api_key,
+            )
+            raise ModelProviderError(
+                info["safe_message"],
+                provider=self.provider_name,
+                model=chosen,
+                category=info["category"],
+                http_status=resp.status_code,
+                retryable=info["retryable"],
+                suggested_resolution=info["suggested_resolution"],
+            )
+
+        try:
+            data = resp.json()
+        except Exception as exc:
+            raise ModelProviderError(
+                "Gemini vision returned malformed JSON.",
+                provider=self.provider_name,
+                model=chosen,
+                category=ERROR_MALFORMED_RESPONSE,
+            ) from exc
+
+        text = _extract_gemini_text(data)
+        usage = data.get("usageMetadata") or {}
+        return NormalizedLLMResponse(
+            content=text,
+            model=str(data.get("modelVersion") or chosen),
+            provider=self.provider_name,
+            is_local=False,
+            latency_ms=round((time.perf_counter() - start) * 1000.0, 2),
+            prompt_tokens=usage.get("promptTokenCount"),
+            completion_tokens=usage.get("candidatesTokenCount"),
+        )

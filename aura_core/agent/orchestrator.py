@@ -43,8 +43,13 @@ Option A — call a read-only tool to gather live evidence:
 {{"action":"call_tool","tool":"<tool_name>","args":{{}},"reason":"<short plain-English reason>"}}
 
 Option B — propose a safe user-approved action (Approval Card):
-For `open_application`, ALWAYS pass `args: {{"app": "<allowed_key>"}}` using one of: `device_manager`, `settings`, `camera_settings`, `camera_privacy`, `camera`, `network_settings`, `bluetooth_settings`, `task_manager`, `windows_security`, `explorer`, `notepad`, `calculator`, `browser`, `gmail`, `outlook`, `mail`.
-{{"action":"propose_approval","title":"<short title>","objective_type":"camera_repair|app_launch|file_operation|uninstall_review|action","what_will_change":"<exact change>","why_needed":"<evidence-based reason>","possible_consequences":"<honest impact>","reversible":true,"planned_steps":[{{"tool":"open_application|create_folder|create_text_file","label":"<step label>","args":{{"app":"device_manager"}}}}],"answer":"<concise plain-English explanation>","spoken_summary":"<1-2 short spoken sentences>","suggested_followups":["..."]}}
+            "For `open_application`, ALWAYS pass `args: {{\"app\": \"<allowed_key>\"}}` using one of: `device_manager`, `settings`, `camera_settings`, `camera_privacy`, `camera`, `network_settings`, `bluetooth_settings`, `task_manager`, `windows_security`, `explorer`, `notepad`, `calculator`, `browser`, `gmail`, `outlook`, `mail`.\n"
+            "For desktop control (`desktop_click`, `desktop_type`, `desktop_hotkey`, `desktop_scroll`), ALWAYS propose approval first:\n"
+            "- `desktop_click`: `args: {{\"x\": 0..1000, \"y\": 0..1000, \"button\": \"left|right\", \"double\": false}}`\n"
+            "- `desktop_type`: `args: {{\"text\": \"...\", \"press_enter\": false}}`\n"
+            "- `desktop_hotkey`: `args: {{\"combo\": \"ctrl+l|ctrl+t|ctrl+w|ctrl+c|ctrl+v|ctrl+s|ctrl+f|alt+tab|enter|esc|tab|f5|win+s|win+d\"}}`\n"
+            "- `desktop_scroll`: `args: {{\"direction\": \"down|up\", \"clicks\": 4}}`\n"
+            '{{"action":"propose_approval","title":"<short title>","objective_type":"camera_repair|app_launch|desktop_action|file_operation|uninstall_review|action","what_will_change":"<exact change>","why_needed":"<evidence-based reason>","possible_consequences":"<honest impact>","reversible":true,"planned_steps":[{{"tool":"open_application|desktop_click|desktop_type|desktop_hotkey|desktop_scroll|create_folder|create_text_file","label":"<step label>","args":{{"app":"device_manager"}}}}],"answer":"<concise plain-English explanation>","spoken_summary":"<1-2 short spoken sentences>","suggested_followups":["..."]}}'
 
 Option C — deliver final domain-expert answer (once you have enough evidence, or for general questions):
 {{"action":"final","answer":"<clear structured markdown answer grounded in evidence>","spoken_summary":"<1-2 short spoken sentences>","suggested_followups":["<2-3 useful follow-ups>"]}}
@@ -353,7 +358,15 @@ class AgenticOrchestrator:
 
             if action == "propose_approval":
                 planned_raw = parsed.get("planned_steps") or []
-                valid_tools = {"open_application", "create_folder", "create_text_file"}
+                valid_tools = {
+                    "open_application",
+                    "desktop_click",
+                    "desktop_type",
+                    "desktop_hotkey",
+                    "desktop_scroll",
+                    "create_folder",
+                    "create_text_file",
+                }
                 safe_steps = [
                     {
                         "tool": str(s.get("tool")),
