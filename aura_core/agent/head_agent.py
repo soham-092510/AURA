@@ -687,6 +687,61 @@ class AuraHeadAgent:
                 approval=approval,
             )
 
+        # 2b. System power actions (ALWAYS pause on Tier-2 Approval Card — NEVER execute silently!)
+        elif re.search(
+            r"^\s*(?:please\s+)?(shut\s*down|power\s*off|restart|reboot|sleep|lock(?:\s+the|\s+my)?\s+(?:screen|laptop|pc)|lock)\s*(?:the\s+|my\s+)?(?:laptop|pc|computer|windows|system)?\s*[.?!]*\s*$",
+            lower,
+        ):
+            if "restart" in lower or "reboot" in lower:
+                p_tool, p_title, p_desc = (
+                    "system_restart",
+                    "Restart this laptop",
+                    "Runs `shutdown /r /t 10` (restarts Windows after 10 seconds).",
+                )
+            elif "sleep" in lower:
+                p_tool, p_title, p_desc = (
+                    "system_sleep",
+                    "Put this laptop to sleep",
+                    "Suspends Windows cleanly into Sleep mode.",
+                )
+            elif "lock" in lower:
+                p_tool, p_title, p_desc = (
+                    "system_lock",
+                    "Lock Windows screen",
+                    "Locks your desktop session immediately (`LockWorkStation`).",
+                )
+            else:
+                p_tool, p_title, p_desc = (
+                    "system_shutdown",
+                    "Shut down this laptop",
+                    "Runs `shutdown /s /t 15` (shuts down Windows after 15 seconds — unsaved work may be lost!).",
+                )
+            approval = ApprovalCard(
+                task_id=task_id,
+                title=p_title,
+                what_will_change=p_desc,
+                why_needed="You explicitly requested a Windows power action.",
+                possible_consequences=(
+                    "Save all open files and work before approving. You can cancel anytime before clicking Approve & Run."
+                ),
+                reversible=p_tool == "system_lock",
+                objective_type="system_power",
+                planned_steps=[PendingActionStep(tool=p_tool, label=p_title, args={})],
+            )
+            result = AgentTurnResult(
+                conversation_id=conversation_id,
+                task_id=task_id,
+                assistant_message=(
+                    f"I paused before running **{p_title}** because this is a **Tier-2 system power action**.\n\n"
+                    "Save any open work first, then click **Approve & Run** below if you want me to proceed — or **Cancel**."
+                ),
+                spoken_summary=f"Please confirm on screen before I {p_title.lower()}.",
+                status="WAITING_APPROVAL",
+                verified=False,
+                steps=steps,
+                approval=approval,
+            )
+
         # 3. Create folder + optional README / file inside Documents/Downloads/Desktop
         elif re.search(r"\b(create|make|new)\s+(?:a\s+)?folder\b", lower):
             f_match = re.search(
@@ -1982,6 +2037,26 @@ class AuraHeadAgent:
                         int(a.get("clicks") or 4),
                     ),
                 )
+            elif ps.tool in ("system_shutdown", "system_restart", "system_sleep", "system_lock"):
+                def _run_power(action: str = ps.tool) -> dict[str, Any]:
+                    import ctypes as _ct
+                    import subprocess as _sp
+
+                    if action == "system_lock":
+                        ok = bool(_ct.windll.user32.LockWorkStation())
+                        return {"ok": ok, "action": action}
+                    if action == "system_shutdown":
+                        _sp.Popen(["shutdown", "/s", "/t", "15"], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                        return {"ok": True, "action": action, "delay_s": 15}
+                    if action == "system_restart":
+                        _sp.Popen(["shutdown", "/r", "/t", "10"], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                        return {"ok": True, "action": action, "delay_s": 10}
+                    if action == "system_sleep":
+                        _sp.Popen(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+                        return {"ok": True, "action": action}
+                    return {"ok": False, "error": f"Unknown power action: {action}"}
+
+                st, out = self._run_step(ps.tool, ps.label, _run_power)
             elif ps.tool == "open_application":
                 app_key = _resolve_app_key(ps.args or {}, ps.label)
                 if not app_key:

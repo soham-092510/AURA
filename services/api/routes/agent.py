@@ -42,6 +42,19 @@ class SetAutonomyRequest(BaseModel):
     level: AutonomyLevel
 
 
+class DesktopGroundRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=120)
+
+
+class DesktopGuardRequest(BaseModel):
+    window_title: str = ""
+    process_name: str = ""
+    screen_text: str = ""
+    tool: str = ""
+    action_label: str = ""
+    hotkey_combo: str = ""
+
+
 @router.get("/conversations")
 async def list_conversations(request: Request, q: str = "", limit: int = 80) -> list[dict[str, Any]]:
     c: AppContainer = request.app.state.container
@@ -154,6 +167,29 @@ async def delete_device_profile(request: Request) -> dict[str, Any]:
 async def get_agent_state(request: Request) -> dict[str, Any]:
     c: AppContainer = request.app.state.container
     return c.head_agent.interrupt.state().model_dump(mode="json")
+
+
+@router.post("/desktop/ground")
+async def desktop_ground_element(payload: DesktopGroundRequest) -> dict[str, Any]:
+    """Ground a spoken/typed element name to exact Windows UIA bounding-box coordinates."""
+    from aura_core.device.windows.uia import find_ui_control_by_name
+
+    return find_ui_control_by_name(payload.query)
+
+
+@router.post("/desktop/guard")
+async def desktop_inline_guard(payload: DesktopGuardRequest) -> dict[str, Any]:
+    """Tier-1 fast inline safety check for screen text, window title, and desktop actions."""
+    from aura_core.security.action_guard import evaluate_inline_guard
+
+    return evaluate_inline_guard(
+        window_title=payload.window_title,
+        process_name=payload.process_name,
+        screen_text=payload.screen_text,
+        tool=payload.tool,
+        action_label=payload.action_label,
+        hotkey_combo=payload.hotkey_combo,
+    ).to_dict()
 
 
 @router.post("/agent/freeze")
