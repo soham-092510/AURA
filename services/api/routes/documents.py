@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Annotated
 
@@ -11,6 +12,8 @@ from aura_core.knowledge.ingestion import DocumentIngestionError, ingest_documen
 from aura_core.schemas.evidence import DocumentRecord
 from aura_core.schemas.permissions import AuditEntry, PermissionLevel
 from services.api.dependencies import AppContainer
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["documents"])
 
@@ -79,8 +82,8 @@ async def delete_document(doc_id: str, request: Request) -> dict[str, object]:
     for path in c.settings.upload_dir.glob(f"{doc_id}.*"):
         try:
             path.unlink()
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("Could not unlink deleted document file (%s)", type(exc).__name__)
 
     c.store.save_audit(
         AuditEntry(

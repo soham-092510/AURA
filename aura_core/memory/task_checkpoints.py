@@ -13,6 +13,7 @@ Survives app crashes, unexpected shutdowns, battery depletion, and planned Windo
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from aura_core.device.windows.runner import is_windows
+
+logger = logging.getLogger(__name__)
 
 TASK_STATES: tuple[str, ...] = (
     "CREATED",
@@ -433,7 +436,7 @@ def set_startup_resume_enabled(enabled: bool, *, script_path: Path | None = None
             try:
                 winreg.DeleteValue(key, _RUN_VALUE_NAME)
             except FileNotFoundError:
-                pass
+                logger.debug("Startup resume registry entry already absent")
             return {"ok": True, "supported": True, "enabled": False, "command": ""}
     except Exception as exc:
         return {"ok": False, "supported": True, "enabled": False, "error": str(exc)}

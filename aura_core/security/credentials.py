@@ -17,10 +17,13 @@ import base64
 import ctypes
 import ctypes.wintypes
 import json
+import logging
 import os
 import platform
 import threading
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def mask_key(api_key: str) -> str:
@@ -122,8 +125,8 @@ class CredentialStore:
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         try:
             os.chmod(tmp, 0o600)
-        except OSError:
-            pass
+        except OSError as exc:
+            logger.debug("Could not chmod DPAPI vault temp file (%s)", type(exc).__name__)
         tmp.replace(self.vault_path)
 
     def set_key(self, provider_id: str, api_key: str) -> str:
@@ -155,8 +158,8 @@ class CredentialStore:
                         dec = _dpapi_decrypt(base64.b64decode(blob_b64)).decode("utf-8")
                         if dec.strip():
                             return dec.strip(), "windows_dpapi"
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        logger.warning("DPAPI decrypt failed for provider '%s' (%s)", pid, type(exc).__name__)
             elif pid in self._session_only:
                 return self._session_only[pid], "memory_only"
         fallback = env_fallback.strip()

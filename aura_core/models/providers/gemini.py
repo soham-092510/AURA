@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from typing import Any
 
@@ -22,6 +23,8 @@ from aura_core.models.providers.base import (
 )
 from aura_core.schemas.reports import ModelInfo
 
+logger = logging.getLogger(__name__)
+
 
 def _extract_google_error_message(resp: httpx.Response, api_key: str) -> str:
     try:
@@ -32,8 +35,8 @@ def _extract_google_error_message(resp: httpx.Response, api_key: str) -> str:
             status = str(err.get("status") or "")
             combined = f"{status}: {msg}".strip(": ") if msg else status
             return redact_secrets(combined, (api_key,))
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Gemini error JSON parse fallback (%s)", type(exc).__name__)
     return redact_secrets(resp.text[:400], (api_key,))
 
 

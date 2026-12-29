@@ -11,6 +11,7 @@ Privacy & honesty rules:
 
 from __future__ import annotations
 
+import logging
 import platform
 import re
 import shutil
@@ -20,6 +21,8 @@ from typing import Any
 import httpx
 
 from aura_core.device.windows.runner import as_list, is_windows, run_readonly_powershell_json
+
+logger = logging.getLogger(__name__)
 
 
 def parse_netsh_wlan_interfaces(raw_output: str) -> dict[str, Any]:
@@ -80,8 +83,8 @@ def collect_wifi_diagnostics() -> dict[str, Any]:
             )
             if proc.returncode == 0 and proc.stdout.strip():
                 wlan_info = parse_netsh_wlan_interfaces(proc.stdout)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("WLAN interface inspection failed (%s)", type(exc).__name__)
 
     # 2. Driver metadata for Wi-Fi adapter
     ok_drv, drv_data, _ = run_readonly_powershell_json(

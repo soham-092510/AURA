@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import time
 import uuid
@@ -23,6 +24,8 @@ from typing import Any
 from aura_core.agent.tool_registry import AuraToolExecutor, render_tool_catalog_for_prompt
 from aura_core.models.plugin_manager import ProviderPluginManager
 from aura_core.models.providers.base import ModelProviderError, NormalizedMessage
+
+logger = logging.getLogger(__name__)
 
 MAX_AGENT_STEPS = 5
 
@@ -75,8 +78,8 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
     try:
         parsed = json.loads(text)
         return parsed if isinstance(parsed, dict) else None
-    except json.JSONDecodeError:
-        pass
+    except json.JSONDecodeError as exc:
+        logger.debug("JSON parse fallback triggered (%s)", type(exc).__name__)
     # Fallback: locate outermost {...}
     start = text.find("{")
     end = text.rfind("}")
@@ -241,8 +244,8 @@ class AgenticOrchestrator:
                         )
                         if parsed is not None and pid is not None:
                             return parsed, pid, disp, model_used, errors
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Orchestrator provider step skipped (%s)", type(exc).__name__)
 
         return None, None, None, None, errors
 

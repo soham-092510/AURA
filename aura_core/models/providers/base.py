@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
 
 from aura_core.schemas.reports import ModelInfo
+
+logger = logging.getLogger(__name__)
 
 # Error categories (never collapse everything into a bare message!)
 ERROR_INVALID_CREDENTIALS = "invalid_credentials"
@@ -52,8 +55,8 @@ def _extract_clean_error_message(raw_body: str, api_key: str = "") -> str:
                     text = err.strip()
                 elif data.get("message"):
                     text = str(data["message"]).strip()
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Provider error JSON decode fallback (%s)", type(exc).__name__)
     # Collapse excess whitespace/newlines so chat error lines stay crisp and readable
     text = re.sub(r"\s+", " ", text).strip()
     return redact_secrets(text[:360], (api_key,))

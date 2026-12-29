@@ -6,6 +6,7 @@ so generated prompts never repeat generic boilerplate — they cite real files, 
 
 from __future__ import annotations
 
+import logging
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,8 @@ from typing import Any
 from aura_core.memory.task_checkpoints import PersistentTaskStore
 from aura_core.models.plugin_manager import ProviderPluginManager
 from aura_core.models.providers.base import NormalizedMessage
+
+logger = logging.getLogger(__name__)
 
 
 def collect_repo_context(repo_root: Path) -> dict[str, Any]:
@@ -30,8 +33,8 @@ def collect_repo_context(repo_root: Path) -> dict[str, Any]:
         )
         if proc.returncode == 0 and proc.stdout.strip():
             latest_commit = proc.stdout.strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Git commit inspection unavailable (%s)", type(exc).__name__)
 
     py_modules = sorted(
         str(p.relative_to(root)).replace("\\", "/")

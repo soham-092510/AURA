@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from typing import Any
 
@@ -18,6 +19,8 @@ from aura_core.models.providers.openai_compat import OpenAICompatibleProvider
 from aura_core.models.router import ModelRouter, PrivacyPolicyError, RoutingDecision
 from aura_core.schemas.permissions import AuditEntry, PermissionLevel, PrivacyClassification
 from aura_core.schemas.reports import ModelInfo
+
+logger = logging.getLogger(__name__)
 
 
 class ModelGateway:
@@ -53,8 +56,8 @@ class ModelGateway:
         if self._audit_sink is not None:
             try:
                 self._audit_sink(entry)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Audit sink write failed (%s)", type(exc).__name__)
 
     async def health(self) -> tuple[bool, int]:
         return await self.local_provider.health_check()
