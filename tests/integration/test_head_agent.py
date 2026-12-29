@@ -40,7 +40,8 @@ def test_safe_files_multistep_create_and_traversal_block(tmp_path: Path) -> None
 
 
 def test_agent_conversation_continuity_and_honest_behaviors(tmp_settings: Settings) -> None:
-    client = TestClient(create_app(tmp_settings))
+    app = create_app(tmp_settings)
+    client = TestClient(app, headers=app.state.container.auth.auth_headers())
 
     # 1. Create conversation & auto-title on first message
     c = client.post("/api/v1/conversations", json={"title": "New chat"})

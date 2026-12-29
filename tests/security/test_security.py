@@ -26,7 +26,8 @@ def test_safe_eval_rejects_code_injection_and_dos(payload: str) -> None:
 
 
 def test_upload_rejects_disallowed_extension_and_empty_file(tmp_settings: Settings) -> None:
-    client = TestClient(create_app(tmp_settings))
+    app = create_app(tmp_settings)
+    client = TestClient(app, headers=app.state.container.auth.auth_headers())
 
     bad_ext = client.post(
         "/api/v1/documents/upload",
@@ -42,7 +43,8 @@ def test_upload_rejects_disallowed_extension_and_empty_file(tmp_settings: Settin
 
 
 def test_cloud_chat_blocked_by_default_and_security_headers_present(tmp_settings: Settings) -> None:
-    client = TestClient(create_app(tmp_settings))
+    app = create_app(tmp_settings)
+    client = TestClient(app, headers=app.state.container.auth.auth_headers())
 
     resp = client.post(
         "/api/v1/chat",
@@ -55,7 +57,8 @@ def test_cloud_chat_blocked_by_default_and_security_headers_present(tmp_settings
 
 
 def test_404_missing_report_has_no_stack_trace(tmp_settings: Settings) -> None:
-    client = TestClient(create_app(tmp_settings))
+    app = create_app(tmp_settings)
+    client = TestClient(app, headers=app.state.container.auth.auth_headers())
     resp = client.get("/api/v1/reports/rep_doesnotexist")
     assert resp.status_code == 404
     assert "Traceback" not in resp.text

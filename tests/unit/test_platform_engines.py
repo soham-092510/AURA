@@ -102,7 +102,8 @@ def test_seed_benchmark_runs_cleanly() -> None:
 
 
 def test_api_diagnostic_approval_gate_and_platform_endpoints(tmp_settings: Settings) -> None:
-    client = TestClient(create_app(tmp_settings))
+    app = create_app(tmp_settings)
+    client = TestClient(app, headers=app.state.container.auth.auth_headers())
 
     # Taxonomy
     tx = client.get("/api/v1/taxonomy")

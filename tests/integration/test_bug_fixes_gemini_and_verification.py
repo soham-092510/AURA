@@ -31,7 +31,8 @@ def _make_client(tmp_path: Path) -> TestClient:
         upload_dir=tmp_path / "uploads",
         ollama_base_url="http://127.0.0.1:1",
     )
-    return TestClient(create_app(cfg))
+    app = create_app(cfg)
+    return TestClient(app, headers=app.state.container.auth.auth_headers())
 
 
 def _patch_httpx_async_client(monkeypatch: pytest.MonkeyPatch, handler) -> None:

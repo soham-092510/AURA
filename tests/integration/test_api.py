@@ -17,7 +17,7 @@ def _make_client(tmp_settings: Settings, *, reachable: bool = True) -> TestClien
     container = app.state.container
     container.gateway = ModelGateway(tmp_settings, local_provider=fake, audit_sink=container.store.save_audit)
     container.pipeline = ReliabilityPipeline(store=container.store, gateway=container.gateway)
-    return TestClient(app)
+    return TestClient(app, headers=container.auth.auth_headers())
 
 
 def test_full_api_lifecycle(tmp_settings: Settings) -> None:

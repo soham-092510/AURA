@@ -39,7 +39,8 @@ def test_solution_comparisons_honest() -> None:
 
 
 def test_api_freeze_resume_turbo_and_cross_domain(tmp_settings: Settings) -> None:
-    client = TestClient(create_app(tmp_settings))
+    app = create_app(tmp_settings)
+    client = TestClient(app, headers=app.state.container.auth.auth_headers())
 
     # 1. Freeze endpoint immediately sets frozen=True
     fz = client.post("/api/v1/agent/freeze", json={"command": "STOP"})
