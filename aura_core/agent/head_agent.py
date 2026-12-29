@@ -689,60 +689,82 @@ class AuraHeadAgent:
                 approval=approval,
             )
 
-        # 2b. System power actions (ALWAYS pause on Tier-2 Approval Card — NEVER execute silently!)
-        elif re.search(
-            r"^\s*(?:please\s+)?(shut\s*down|power\s*off|restart|reboot|sleep|lock(?:\s+the|\s+my)?\s+(?:screen|laptop|pc)|lock)\s*(?:the\s+|my\s+)?(?:laptop|pc|computer|windows|system)?\s*[.?!]*\s*$",
-            lower,
-        ):
-            if "restart" in lower or "reboot" in lower:
-                p_tool, p_title, p_desc = (
-                    "system_restart",
-                    "Restart this laptop",
-                    "Runs `shutdown /r /t 10` (restarts Windows after 10 seconds).",
+        # 2b. System power actions via deterministic power_engine (works 100% OFFLINE — zero LLM needed!)
+        elif (power_intent := __import__("aura_core.execution.power_engine", fromlist=["parse_power_intent"]).parse_power_intent(user_text)) is not None:
+            from aura_core.execution.power_engine import execute_power_action
+
+            if power_intent.action == "cancel_shutdown":
+                st_c, out_c = self._run_step(
+                    "cancel_shutdown",
+                    "Cancelled pending Windows shutdown/restart timer",
+                    lambda: execute_power_action("cancel_shutdown"),
+                    reason="Emergency cancellation runs immediately without approval.",
                 )
-            elif "sleep" in lower:
-                p_tool, p_title, p_desc = (
-                    "system_sleep",
-                    "Put this laptop to sleep",
-                    "Suspends Windows cleanly into Sleep mode.",
-                )
-            elif "lock" in lower:
-                p_tool, p_title, p_desc = (
-                    "system_lock",
-                    "Lock Windows screen",
-                    "Locks your desktop session immediately (`LockWorkStation`).",
+                steps.append(st_c)
+                ok_c = bool(isinstance(out_c, dict) and out_c.get("ok"))
+                msg_c = str(out_c.get("message") or out_c.get("error") or "Done.") if isinstance(out_c, dict) else "Done."
+                result = AgentTurnResult(
+                    conversation_id=conversation_id,
+                    task_id=task_id,
+                    assistant_message=f"**Power Timer:** {msg_c}",
+                    spoken_summary=msg_c,
+                    status="COMPLETED" if ok_c else "FAILED",
+                    verified=ok_c,
+                    steps=steps,
                 )
             else:
-                p_tool, p_title, p_desc = (
-                    "system_shutdown",
-                    "Shut down this laptop",
-                    "Runs `shutdown /s /t 15` (shuts down Windows after 15 seconds — unsaved work may be lost!).",
+                steps.append(
+                    AgentStepTrace(
+                        step_id=f"st_{uuid.uuid4().hex[:8]}",
+                        tool="power_prepare",
+                        friendly_label=f"Preparing -> Approval: {power_intent.display_title}",
+                        status="WAITING_APPROVAL",
+                        summary=f"Target: this Windows laptop (delay: {power_intent.delay_seconds}s)",
+                        reason="Tier-3 power actions require explicit, unambiguous confirmation (zero LLM dependency).",
+                        technical=power_intent.to_dict(),
+                    )
                 )
-            approval = ApprovalCard(
-                task_id=task_id,
-                title=p_title,
-                what_will_change=p_desc,
-                why_needed="You explicitly requested a Windows power action.",
-                possible_consequences=(
-                    "Save all open files and work before approving. You can cancel anytime before clicking Approve & Run."
-                ),
-                reversible=p_tool == "system_lock",
-                objective_type="system_power",
-                planned_steps=[PendingActionStep(tool=p_tool, label=p_title, args={})],
-            )
-            result = AgentTurnResult(
-                conversation_id=conversation_id,
-                task_id=task_id,
-                assistant_message=(
-                    f"I paused before running **{p_title}** because this is a **Tier-2 system power action**.\n\n"
-                    "Save any open work first, then click **Approve & Run** below if you want me to proceed — or **Cancel**."
-                ),
-                spoken_summary=f"Please confirm on screen before I {p_title.lower()}.",
-                status="WAITING_APPROVAL",
-                verified=False,
-                steps=steps,
-                approval=approval,
-            )
+                p_tool = f"system_{power_intent.action}"
+                approval = ApprovalCard(
+                    task_id=task_id,
+                    title=power_intent.display_title,
+                    what_will_change=power_intent.description,
+                    why_needed="You explicitly requested a Windows power-management action.",
+                    possible_consequences=(
+                        "Save all open files and work before confirming. Saying 'cancel shutdown' or pressing Stop "
+                        "will abort a pending scheduled shutdown before power-off."
+                    ),
+                    reversible=power_intent.action == "sleep",
+                    objective_type="system_power",
+                    planned_steps=[
+                        PendingActionStep(
+                            tool=p_tool,
+                            label=power_intent.display_title,
+                            args={
+                                "action": power_intent.action,
+                                "delay_seconds": power_intent.delay_seconds,
+                            },
+                        )
+                    ],
+                )
+                result = AgentTurnResult(
+                    conversation_id=conversation_id,
+                    task_id=task_id,
+                    assistant_message=(
+                        f"**Preparing -> Approval required:** {power_intent.display_title}\n\n"
+                        f"- **Action:** `{power_intent.action}` (delay: `{power_intent.delay_seconds}s`)\n"
+                        "- **Safety:** Active AURA tasks pause before execution. Background speech will **never** authorise shutdown.\n"
+                        f"- **Confirm:** Click **Approve & Run** below (or say **\"Yes, {power_intent.action.replace('_', ' ')} it\"**), or click **Cancel**."
+                    ),
+                    spoken_summary=(
+                        f"Please confirm before I {power_intent.display_title.lower()}. "
+                        "Save your open work first."
+                    ),
+                    status="WAITING_APPROVAL",
+                    verified=False,
+                    steps=steps,
+                    approval=approval,
+                )
 
         # 3. Create folder + optional README / file inside Documents/Downloads/Desktop
         elif re.search(r"\b(create|make|new)\s+(?:a\s+)?folder\b", lower):
@@ -2085,24 +2107,25 @@ class AuraHeadAgent:
                         str(a["output_path"]) if a.get("output_path") else None,
                     ),
                 )
-            elif ps.tool in ("system_shutdown", "system_restart", "system_sleep", "system_lock"):
-                def _run_power(action: str = ps.tool) -> dict[str, Any]:
+            elif ps.tool in (
+                "system_shutdown",
+                "system_restart",
+                "system_sleep",
+                "system_hibernate",
+                "system_sign_out",
+                "system_lock",
+            ):
+                def _run_power(action_tool: str = ps.tool, args_dict: dict[str, Any] = ps.args) -> dict[str, Any]:
                     import ctypes as _ct
-                    import subprocess as _sp
 
-                    if action == "system_lock":
+                    from aura_core.execution.power_engine import execute_power_action
+
+                    if action_tool == "system_lock":
                         ok = bool(_ct.windll.user32.LockWorkStation())
-                        return {"ok": ok, "action": action}
-                    if action == "system_shutdown":
-                        _sp.Popen(["shutdown", "/s", "/t", "15"], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
-                        return {"ok": True, "action": action, "delay_s": 15}
-                    if action == "system_restart":
-                        _sp.Popen(["shutdown", "/r", "/t", "10"], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
-                        return {"ok": True, "action": action, "delay_s": 10}
-                    if action == "system_sleep":
-                        _sp.Popen(["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"], stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
-                        return {"ok": True, "action": action}
-                    return {"ok": False, "error": f"Unknown power action: {action}"}
+                        return {"ok": ok, "action": "lock", "initiation_state": "initiated" if ok else "failed", "power_off_verifiable": False}
+                    clean_action = str(args_dict.get("action") or action_tool.removeprefix("system_"))
+                    delay_s = int(args_dict.get("delay_seconds") or 0)
+                    return execute_power_action(clean_action, delay_seconds=delay_s)
 
                 st, out = self._run_step(ps.tool, ps.label, _run_power)
             elif ps.tool == "open_application":
@@ -2206,6 +2229,17 @@ class AuraHeadAgent:
                 else f"**Action sent** for *{approval.title}*, though the screen looks unchanged — please double-check or ask me to analyze the screen again."
             )
             spoken = "Done, I confirmed the screen changed." if screen_changed else "I sent the action, please check if your screen updated."
+        elif all_ok and approval.objective_type == "system_power":
+            # HONEST: distinguish command_accepted / initiated from actual power-off!
+            objective_verified = False
+            final_status = "ACTION_COMPLETED"
+            approval.status = "EXECUTED"
+            summary_lines = "\n".join(f"- **{s.friendly_label}** — command accepted by Windows (actual power-off cannot be verified from inside the same session)" for s in steps)
+            msg = (
+                f"**Executing -> Command accepted:**\n\n{summary_lines}\n\n"
+                "To abort a scheduled shutdown/restart before power-off, say **\"Cancel shutdown\"** or press **Stop**."
+            )
+            spoken = f"Windows accepted {approval.title}. Say cancel shutdown or press stop to abort before power off."
         elif all_ok and approval.objective_type in ("app_launch", "uninstall_review"):
             objective_verified = False
             final_status = "ACTION_COMPLETED"

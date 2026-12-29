@@ -233,6 +233,14 @@ async def execution_research_report(payload: ResearchReportRequest) -> dict[str,
     )
 
 
+@router.post("/execution/power/cancel")
+async def execution_power_cancel() -> dict[str, Any]:
+    """Cancel any scheduled Windows shutdown/restart timer immediately (`shutdown /a`)."""
+    from aura_core.execution.power_engine import execute_power_action
+
+    return execute_power_action("cancel_shutdown")
+
+
 @router.post("/agent/freeze")
 async def freeze_agent(payload: FreezeRequest, request: Request) -> dict[str, Any]:
     """Priority zero-LLM emergency STOP / FREEZE endpoint."""
