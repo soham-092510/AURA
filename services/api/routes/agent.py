@@ -55,6 +55,18 @@ class DesktopGuardRequest(BaseModel):
     hotkey_combo: str = ""
 
 
+class BrowserOpenRequest(BaseModel):
+    url: str = Field(..., min_length=3, max_length=500)
+    headless: bool = True
+
+
+class ResearchReportRequest(BaseModel):
+    topic: str = Field(..., min_length=2, max_length=200)
+    max_papers: int = Field(default=5, ge=1, le=10)
+    root: str = "documents"
+    folder: str = "AURA Research"
+
+
 @router.get("/conversations")
 async def list_conversations(request: Request, q: str = "", limit: int = 80) -> list[dict[str, Any]]:
     c: AppContainer = request.app.state.container
@@ -190,6 +202,35 @@ async def desktop_inline_guard(payload: DesktopGuardRequest) -> dict[str, Any]:
         action_label=payload.action_label,
         hotkey_combo=payload.hotkey_combo,
     ).to_dict()
+
+
+@router.get("/execution/windows")
+async def execution_list_windows() -> dict[str, Any]:
+    """List currently visible desktop windows via pywinauto UIA."""
+    from aura_core.execution.windows_engine import list_open_windows
+
+    return list_open_windows()
+
+
+@router.post("/execution/browser/open")
+async def execution_browser_open(payload: BrowserOpenRequest) -> dict[str, Any]:
+    """Open and read a real webpage via Playwright (Microsoft Edge/Chrome)."""
+    from aura_core.execution.browser_engine import browser_open_and_read
+
+    return await browser_open_and_read(payload.url, headless=payload.headless)
+
+
+@router.post("/execution/research")
+async def execution_research_report(payload: ResearchReportRequest) -> dict[str, Any]:
+    """Run live arXiv/OpenAlex research, write Markdown report, and verify SHA-256 on disk."""
+    from aura_core.execution.research_engine import run_research_and_save_report
+
+    return await run_research_and_save_report(
+        payload.topic,
+        max_papers=payload.max_papers,
+        root_name=payload.root,
+        folder_name=payload.folder,
+    )
 
 
 @router.post("/agent/freeze")

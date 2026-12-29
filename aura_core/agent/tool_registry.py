@@ -15,7 +15,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from aura_core.agent.safe_files import list_safe_folder, search_safe_files
+from aura_core.agent.safe_files import (
+    list_safe_folder,
+    read_safe_text_file,
+    search_safe_files,
+)
 from aura_core.device.windows.bluetooth import collect_bluetooth_diagnostics
 from aura_core.device.windows.camera import collect_camera_diagnostics
 from aura_core.device.windows.network import collect_network_diagnostics
@@ -23,6 +27,9 @@ from aura_core.device.windows.system_health import collect_system_health
 from aura_core.device.windows.uia import inspect_active_window_controls
 from aura_core.device.windows.wifi import collect_wifi_diagnostics, lookup_public_isp_info
 from aura_core.diagnostics.software_diag import run_software_diagnostics
+from aura_core.execution.browser_engine import browser_open_and_read, browser_search
+from aura_core.execution.research_engine import run_research_and_save_report
+from aura_core.execution.windows_engine import discover_window_controls, list_open_windows
 from aura_core.os_adapter.base import OSAdapter
 from aura_core.os_adapter.windows import ALLOWLISTED_APPS
 from aura_core.security.injection import scan_prompt_injection
@@ -139,6 +146,51 @@ TOOL_SPECS: tuple[ToolSpec, ...] = (
         description="Heuristic security scan for embedded override instructions in untrusted content.",
         args_schema={"text": "string"},
     ),
+    ToolSpec(
+        name="read_safe_file",
+        permission="P2",
+        friendly_label="Read authorised text/report file from disk",
+        description="Reads a UTF-8 text/Markdown/CSV/JSON file inside 'documents', 'downloads', or 'desktop'.",
+        args_schema={"root": "'documents'|'downloads'|'desktop'", "relative_path": "string"},
+    ),
+    ToolSpec(
+        name="list_open_windows",
+        permission="P2",
+        friendly_label="Listed open desktop application windows",
+        description="Lists all currently visible top-level Windows apps via pywinauto UIA (application-independent).",
+        args_schema={},
+    ),
+    ToolSpec(
+        name="inspect_app_controls",
+        permission="P2",
+        friendly_label="Inspected UI controls inside target desktop app",
+        description="Discovers semantic buttons/edits/tabs/menus with exact bounding boxes inside ANY visible Windows app by partial title.",
+        args_schema={"title_contains": "string"},
+    ),
+    ToolSpec(
+        name="browser_search",
+        permission="P3",
+        friendly_label="Searched the live web in Microsoft Edge (Playwright)",
+        description="Opens real Microsoft Edge via Playwright, searches DuckDuckGo, and extracts verified titles, URLs, and snippets.",
+        args_schema={"query": "string", "max_results": "optional int"},
+        is_async=True,
+    ),
+    ToolSpec(
+        name="browser_open_and_read",
+        permission="P3",
+        friendly_label="Opened web page in Microsoft Edge and read DOM",
+        description="Loads a real URL in Microsoft Edge via Playwright, verifies HTTP status/title/URL, and extracts headings/links/text (prompt-injection scanned).",
+        args_schema={"url": "string"},
+        is_async=True,
+    ),
+    ToolSpec(
+        name="research_and_save_report",
+        permission="P3",
+        friendly_label="Researched live papers (arXiv/OpenAlex) & saved verified report",
+        description="Queries live arXiv & OpenAlex APIs, compares real papers, saves Markdown report into Documents/AURA Research/, and reads back to verify SHA-256 & URLs.",
+        args_schema={"topic": "string", "max_papers": "optional int"},
+        is_async=True,
+    ),
 )
 
 TOOL_MAP: dict[str, ToolSpec] = {t.name: t for t in TOOL_SPECS}
@@ -235,6 +287,27 @@ class AuraToolExecutor:
                 )
             elif spec.name == "scan_prompt_injection":
                 out = scan_prompt_injection(str(safe_args.get("text") or "")).model_dump()
+            elif spec.name == "read_safe_file":
+                out = read_safe_text_file(
+                    str(safe_args.get("root") or "documents"),
+                    str(safe_args.get("relative_path") or ""),
+                )
+            elif spec.name == "list_open_windows":
+                out = list_open_windows()
+            elif spec.name == "inspect_app_controls":
+                out = discover_window_controls(str(safe_args.get("title_contains") or ""))
+            elif spec.name == "browser_search":
+                out = await browser_search(
+                    str(safe_args.get("query") or ""),
+                    max_results=int(safe_args.get("max_results") or 6),
+                )
+            elif spec.name == "browser_open_and_read":
+                out = await browser_open_and_read(str(safe_args.get("url") or ""))
+            elif spec.name == "research_and_save_report":
+                out = await run_research_and_save_report(
+                    str(safe_args.get("topic") or ""),
+                    max_papers=int(safe_args.get("max_papers") or 5),
+                )
             else:
                 out = {"ok": False, "error": f"No executor bound for '{spec.name}'."}
         except Exception as exc:

@@ -34,6 +34,8 @@ from aura_core.agent.safe_files import (
     create_safe_folder,
     create_safe_text_file,
     list_safe_folder,
+    move_safe_entry,
+    rename_safe_entry,
     search_safe_files,
 )
 from aura_core.agent.screen_agent import analyze_entire_screen
@@ -2035,6 +2037,52 @@ class AuraHeadAgent:
                     lambda a=ps.args: perform_desktop_scroll(
                         str(a.get("direction") or "down"),
                         int(a.get("clicks") or 4),
+                    ),
+                )
+            elif ps.tool == "ui_interact":
+                from aura_core.execution.windows_engine import interact_with_control
+
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: interact_with_control(
+                        str(a.get("window") or a.get("title_contains") or ""),
+                        str(a.get("control") or a.get("name") or ""),
+                        action=str(a.get("action") or "invoke"),
+                        text=str(a.get("text") or ""),
+                    ),
+                )
+            elif ps.tool == "rename_file":
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: rename_safe_entry(
+                        str(a.get("root") or "documents"),
+                        str(a.get("old_path") or a.get("relative_path") or ""),
+                        str(a.get("new_name") or ""),
+                    ),
+                )
+            elif ps.tool == "move_file":
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: move_safe_entry(
+                        str(a.get("src_root") or "documents"),
+                        str(a.get("src_path") or ""),
+                        str(a.get("dst_root") or "documents"),
+                        str(a.get("dst_path") or ""),
+                    ),
+                )
+            elif ps.tool == "clean_excel_workbook":
+                from aura_core.execution.excel_engine import analyze_clean_and_chart_workbook
+
+                st, out = self._run_step(
+                    ps.tool,
+                    ps.label,
+                    lambda a=ps.args: analyze_clean_and_chart_workbook(
+                        str(a.get("root") or "documents"),
+                        str(a.get("input_path") or ""),
+                        str(a["output_path"]) if a.get("output_path") else None,
                     ),
                 )
             elif ps.tool in ("system_shutdown", "system_restart", "system_sleep", "system_lock"):
