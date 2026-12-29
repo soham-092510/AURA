@@ -67,6 +67,36 @@ class ResearchReportRequest(BaseModel):
     folder: str = "AURA Research"
 
 
+class CheckpointSaveRequest(BaseModel):
+    task_id: str | None = None
+    original_request: str = Field(..., min_length=1, max_length=4000)
+    description: str = ""
+    state: str = "INVESTIGATING"
+    evidence: dict[str, Any] | None = None
+    hypotheses: list[str] | None = None
+    completed_action: dict[str, Any] | None = None
+    failed_action: dict[str, Any] | None = None
+    pending_approval: dict[str, Any] | None = None
+    active_app_context: str = ""
+    next_planned_action: str = ""
+    verification_criteria: str = ""
+    resume_instructions: str = ""
+    restart_reason: str = ""
+    note: str = ""
+
+
+class CheckpointResumeRequest(BaseModel):
+    fresh_evidence: dict[str, Any] | None = None
+
+
+class StartupToggleRequest(BaseModel):
+    enabled: bool
+
+
+class AntigravityPromptRequest(BaseModel):
+    idea: str = Field(..., min_length=3, max_length=4000)
+
+
 @router.get("/conversations")
 async def list_conversations(request: Request, q: str = "", limit: int = 80) -> list[dict[str, Any]]:
     c: AppContainer = request.app.state.container
@@ -239,6 +269,75 @@ async def execution_power_cancel() -> dict[str, Any]:
     from aura_core.execution.power_engine import execute_power_action
 
     return execute_power_action("cancel_shutdown")
+
+
+@router.get("/checkpoints")
+async def list_checkpoints(request: Request, resumable: bool = False, limit: int = 40) -> list[dict[str, Any]]:
+    c: AppContainer = request.app.state.container
+    return c.checkpoints.list_tasks(resumable_only=resumable, limit=limit)
+
+
+@router.post("/checkpoints")
+async def save_checkpoint(payload: CheckpointSaveRequest, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    try:
+        return c.checkpoints.save_checkpoint(**payload.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/checkpoints/startup-status")
+async def startup_resume_status() -> dict[str, Any]:
+    from aura_core.memory.task_checkpoints import get_startup_resume_status
+
+    return get_startup_resume_status()
+
+
+@router.post("/checkpoints/startup-toggle")
+async def startup_resume_toggle(payload: StartupToggleRequest) -> dict[str, Any]:
+    from aura_core.memory.task_checkpoints import set_startup_resume_enabled
+
+    return set_startup_resume_enabled(payload.enabled)
+
+
+@router.get("/checkpoints/{task_id}/timeline")
+async def get_checkpoint_timeline(task_id: str, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    task = c.checkpoints.get_task(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Checkpoint task not found.")
+    return {"task": task, "timeline": c.checkpoints.get_task_timeline(task_id)}
+
+
+@router.post("/checkpoints/{task_id}/resume")
+async def resume_checkpoint(task_id: str, payload: CheckpointResumeRequest, request: Request) -> dict[str, Any]:
+    c: AppContainer = request.app.state.container
+    try:
+        return c.checkpoints.resume_after_restart(task_id, fresh_evidence=payload.fresh_evidence)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post("/prompts/antigravity")
+async def build_antigravity_prompt(payload: AntigravityPromptRequest, request: Request) -> dict[str, Any]:
+    from pathlib import Path
+
+    from aura_core.agent.prompt_engineer import generate_antigravity_prompt
+
+    c: AppContainer = request.app.state.container
+    repo_root = Path(__file__).resolve().parents[3]
+    return await generate_antigravity_prompt(
+        payload.idea,
+        repo_root=repo_root,
+        checkpoint_store=c.checkpoints,
+        plugin_manager=c.plugin_manager,
+    )
+
+
+@router.get("/prompts/history")
+async def get_prompt_history(request: Request, limit: int = 20) -> list[dict[str, Any]]:
+    c: AppContainer = request.app.state.container
+    return c.checkpoints.list_prompt_history(limit=limit)
 
 
 @router.post("/agent/freeze")
