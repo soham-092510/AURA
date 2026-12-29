@@ -8,7 +8,9 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-0f766e?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-TypeScript-334155?style=for-the-badge&logo=react&logoColor=61dafb)](https://react.dev/)
 [![MCP](https://img.shields.io/badge/MCP-JSON--RPC%202.0-4338ca?style=for-the-badge)](https://modelcontextprotocol.io/)
-[![Tests](https://img.shields.io/badge/Pytest-64%20Passed-15803d?style=for-the-badge)](#verification-and-benchmark-results)
+[![Tests](https://img.shields.io/badge/Pytest-109%20Passed-15803d?style=for-the-badge)](#verification-and-benchmark-results)
+[![Auth](https://img.shields.io/badge/Auth-Loopback%20X--AURA--Token-0f766e?style=for-the-badge)](#security-privacy-and-key-storage-architecture)
+[![Warm%20CDP](https://img.shields.io/badge/Warm%20CDP-66.8ms%20p50-1d4ed8?style=for-the-badge)](#verification-and-benchmark-results)
 [![Ruff](https://img.shields.io/badge/Ruff-Clean-15803d?style=for-the-badge)](#verification-and-benchmark-results)
 [![License](https://img.shields.io/badge/License-MIT-0f172a?style=for-the-badge)](LICENSE)
 
@@ -108,6 +110,18 @@ AURA strictly distinguishes what is **implemented and tested** from what remains
 | Personal Voice Cloning ("My Voice") | Roadmap | Requires encrypted local/consent-gated neural TTS engine |
 | Native Windows System Tray / Floating Window | Roadmap | Requires Tauri or Electron desktop packaging |
 | Direct Live Email OAuth Integration | Roadmap | Honestly reports no email account connected |
+| Per-Launch Loopback API Auth (`X-AURA-Token`, `icacls` owner-only) | Implemented & Verified | All non-public `/api/*` routes return `401` without token; Vite injects server-side |
+| Protected Parallel & Cached `GET /api/v1/system/health` | Implemented & Verified | DB, auth, vault, disk preflight, Ollama TTL cache, providers, and engines (`33.99 ms` p50) |
+| Warm Reusable Edge CDP Session (`WarmCDPSession`) | Implemented & Verified | `66.75 ms` p50 local nav (~16.8x faster vs. cold); `0.81 ms` p50 warm JS eval |
+| Adaptive Desktop Perception Core (`aura_core/perception/`) | Implemented & Verified | `AdaptiveFrameScheduler`, 720p pure-stdlib `FrameDiffDetector` (`0.26 ms` p50), DPI mapper |
+| `pywinauto` UIA Engine + Short-TTL Cache | Implemented & Verified* | Instant cached reads (`0.001 ms` p50) invalidated on UI action (*0 windows in bg shell) |
+| Durable SQLite Persistent Task Memory (18 States) | Implemented & Verified | Transactional WAL `synchronous=FULL`, idempotency keys, opt-in HKCU startup (OFF) |
+| Deterministic Windows Power Control Engine | Implemented & Verified | Offline `shutdown`/`restart`/`sleep`/`hibernate`/`sign_out`/`cancel` with explicit approval |
+| Repo-Grounded Antigravity Prompt Generator | Implemented & Verified | Reads local repo/git state and stores prompt history in SQLite |
+| Native Always-On-Top `AURA Capsule` Overlay | Implemented (GUI Untested) | Pure-stdlib `tkinter` + Win32 click-through glass overlay with `X-AURA-Token` support |
+| Live Research (`arXiv`/`OpenAlex`) & Excel (`openpyxl`) Engines | Implemented & Verified | Real HTTP research report generation and workbook clean/chart/re-open verification |
+| Continuous DXGI / WGC Screen Capture (`dxcam` / `windows-capture`) | Not Installed | Optional native packages absent in venv; `gdi_bitblt` unverified in isolated bg shell |
+| Streaming Voice ASR/TTS & Barge-In (`faster_whisper` / `sounddevice`) | Not Implemented | Optional audio packages absent in venv; browser Web Speech API active in web UI |
 | External Repo Cloning (Freefall, openSkydive, HCU, agent-desktop) | Blocked in Sandbox | Outbound `git` TLS hit `SEC_E_UNTRUSTED_ROOT` |
 
 <p align="center"><img src="docs/diagrams/readme_divider.svg" alt="" width="100%" /></p>
@@ -319,9 +333,23 @@ Every folder and every source file in the repository is documented below in plai
 | `diagnostics/schemas.py` | Pydantic models for diagnostic sessions, hypotheses, action plans, and verification outcomes. |
 | `diagnostics/engine.py` | Unified diagnostic runner routing camera, health, network, software, agent-trace, and telemetry workflows. |
 | `diagnostics/software_diag.py` | Safe static Python AST inspection and exception traceback root-cause hints (never executes user code). |
-| `diagnostics/agent_diag.py` | Audits multi-step AI agent traces for loops, missing verification, and risky tool arguments. |
+| `agent_diag.py` | Audits multi-step AI agent traces for loops, missing verification, and risky tool arguments. |
 | `diagnostics/machina.py` | Generic CSV/JSON machine-telemetry anomaly detector (threshold and spike analysis). |
+| `agent/orchestrator.py` & `tool_registry.py` | Bounded ReAct/reflection middleware and allowlisted typed ACI tool registry. |
+| `agent/prompt_engineer.py` | Repo-grounded Antigravity engineering prompt generator with SQLite prompt history. |
+| `memory/task_checkpoints.py` | 18-state SQLite WAL persistent task engine with idempotency keys, fresh post-restart approvals, and opt-in HKCU startup resume. |
 | `execution/manager.py` | Tracks approved execution steps, dry-run checks, and rollback metadata. |
+| `execution/browser_engine.py` | Native Edge/Chrome CDP automation with `WarmCDPSession` reuse, event-driven `Page.loadEventFired` wait, `proxy=None`, and prompt-injection scan. |
+| `execution/windows_engine.py` | `pywinauto` UIA discovery/interaction engine with short-TTL caches and immediate action invalidation. |
+| `execution/power_engine.py` | Deterministic offline Windows power control (`shutdown`, `restart`, `sleep`, `hibernate`, `sign_out`, `cancel`) with action-matched approval. |
+| `execution/research_engine.py` | Live arXiv/OpenAlex paper retrieval producing grounded Markdown research reports. |
+| `execution/excel_engine.py` | `openpyxl` workbook cleaning, summary statistics, chart creation, and re-open verification. |
+| `perception/__init__.py`, `adaptive.py` | Zero-dependency adaptive desktop perception core: `AdaptiveFrameScheduler` (3/12/24 FPS), pure-stdlib `blake2b` `FrameDiffDetector` with dirty-ROI output, `DpiCoordinateMapper`, and honest capture backend registry. |
+| `security/local_auth.py` | Per-launch 256-bit loopback `X-AURA-Token` generator with constant-time validation and Windows `icacls` owner-only ACL. |
+| `security/storage_guard.py` | Disk-space preflight guard (`OK` / `WARNING` / `BLOCKED`) protecting low-space `C:` by preferring `D:\caches`. |
+| `security/action_guard.py` | Two-tier inline sensitive-window/prompt-injection guard and `MouseTakeoverGuard` hardware kill switch. |
+| `apps/desktop/aura_capsule.py` | Native always-on-top `tkinter` + Win32 click-through desktop capsule reading `X-AURA-Token` locally. |
+| `scripts/benchmark_aura.py`, `PERFORMANCE.md` | Repeatable `p50`/`p95`/`p99` benchmark suite (local micro, FrameDiff, UIA, warm/cold CDP, live API) and measured baseline report. |
 | `safety/consequence_engine.py` | Scores proposed actions by risk, reversibility, and required permission level (`P0`–`P5`). |
 | `os_adapter/base.py` | Abstract cross-platform `OSAdapter` contract and `DeviceProfile` schema. |
 | `os_adapter/windows.py` | Live Windows adapter for device profiling, foreground window reading, local screenshots, installed app lookup, and allowlisted app launching (`notepad`, `settings`, `device_manager`, `camera_settings`, etc.). |
@@ -425,19 +453,40 @@ All tests were executed locally on **HP Victus 15-fa0xxx** (Windows 11 Home Sing
 
 | Verification Check | Result | Details |
 |---|---|---|
-| `pytest` (Unit + Integration + Security) | **64 passed, 1 warning** | Completed in 17.20 s (zero failures) |
-| `ruff check aura_core services evaluation tests` | **All checks passed** | Zero style or lint errors |
-| `npm run typecheck && npm run build` | **Exit 0** | JS bundle `434.59 kB` (`133.60 kB` gzipped), CSS `61.08 kB` |
+| `pytest` (Unit + Integration + Security) | **109 passed, 1 warning** | Completed in 21.15 s (zero failures) |
+| `ruff check aura_core services evaluation tests apps\desktop scripts\benchmark_aura.py` | **All checks passed** | Zero style or lint errors; zero silent `except: pass` blocks |
+| `npx tsc --noEmit && npm run build` | **Exit 0** | JS bundle `447.22 kB` (`136.24 kB` gzipped), CSS `62.64 kB`; zero token reference in `dist/` |
 | Seed Reliability Benchmark (`evaluation/run_benchmark.py`) | **40 / 40 exact match** | Handcrafted deterministic/lexical seed set (explicitly disclosed; not an external leaderboard) |
 | Live Gemini Generation Probe (`gemini-3.5-flash-lite`) | **HTTP 200 (930–1,495 ms)** | Real `generateContent` test via DPAPI key; 34 chat models discovered |
 | Live End-to-End API Query (`"what is DNS?"`) | **1,347.3 ms, Verified** | Answered directly by `Google Gemini (gemini-3.5-flash-lite)` |
 | Live Camera Error 45 Re-Verification | **PARTIALLY_RESOLVED** | Honestly reports `HP Wide Vision HD Camera` `Problem: 45`, `Present: false` |
-| Codebase Size (excluding `.venv`, `node_modules`, `dist`, `data/`) | **16,971+ LOC** | 129+ organized source, test, and doc files |
+| Live Loopback Auth Enforcement (`data/local/.session_token`) | **401 / 200 Verified** | Direct unauth -> `401 AUTH_REQUIRED`, wrong token -> `401 AUTH_INVALID`, Vite proxy -> `200`, ACL owner-only |
+| Repository Size (Authored Text Files) | **33,420 lines** | 197 text/source/test/doc files (excl. `.venv`, `node_modules`, `.git`, `dist`, `data`, `reference`, binaries) |
+| Repository Size (Every File in Folder) | **3,070,334 lines** | 13,511 total files (`252.1 MB`) incl. `.venv`, `node_modules`, `.git`, `dist`, PDFs, images, and caches |
+
+### Real Before vs. After Performance Benchmarks (`scripts/benchmark_aura.py`)
+
+| Operation | Before | After (`p50` / `p95` / `p99`) | Improvement | Target | Status |
+| --- | ---: | --- | --- | --- | --- |
+| Edge CDP navigate (`data:text/html`) | `1,112.6–1,130.0 ms` (cold) | **`66.75 / 78.50 / 78.50 ms`** (warm) | ~16.8x faster | `< 150 ms` | VERIFIED PASS |
+| Edge CDP `eval_current` (warm page) | N/A | **`0.81 / 5.99 / 7.00 ms`** | New capability | `< 150 ms` | VERIFIED PASS |
+| Edge CDP remote (`docs.python.org/3/`) | `2,075.3 ms` (cold) | **`317.7 ms`** (warm) | ~6.5x faster | network | VERIFIED |
+| Live `GET /api/v1/health` | `102.73 / 115.29 ms` | **`30.47 / 36.69 / 37.52 ms`** | ~3.4x faster | `100–250 ms` | VERIFIED PASS |
+| Live `GET /api/v1/system/health` | `120.90 / 145.58 ms` | **`33.99 / 49.28 / 55.10 ms`** | ~3.6x faster | `100–250 ms` | VERIFIED PASS |
+| Live `POST /api/v1/agent/freeze` (Stop) | `17.31 / 26.63 ms` | **`20.30 / 23.89 / 28.67 ms`** | Stable | `< 150 ms` | VERIFIED PASS |
+| Live `POST /api/v1/agent/resume` | `16.05 / 23.00 ms` | **`3.99 / 19.09 / 22.54 ms`** | ~4.0x faster p50 | `< 150 ms` | VERIFIED PASS |
+| 720p pure-stdlib `FrameDiffDetector` | N/A | **static `0.264 ms` / ROI `0.232 ms`** | New capability | real-time local | VERIFIED |
+| UIA `list_open_windows` (cold -> warm) | `486.9 ms` | **cold `432.54 ms` -> `0.001 / 0.003 ms`** | Cache hit instant | avoid re-walk | VERIFIED |
+
+> Full raw breakdown, storage constraints (`C:` `~1.9 GB` `WARNING`, `D:` `~169 GB` `OK`), and unmeasured items (voice barge-in, DXGI/WGC FPS, Skydive head-to-head) are recorded honestly in [PERFORMANCE.md](PERFORMANCE.md).
 
 ---
 
 ## Security, Privacy, and Key Storage Architecture
 
+- **Per-Launch Loopback Session Auth:** Every backend startup generates a fresh 256-bit `X-AURA-Token` stored in `data/local/.session_token` with Windows `icacls` owner-only `(R,W)` ACL. Vite injects the header strictly server-side inside its dev proxy (zero token in browser JS, `localStorage`, or `dist/`).
+- **Zero Silent Exception Swallowing:** All 17 silent `except ...: pass` blocks in runtime Python modules have been replaced with safe exception-type-only structured logging (`logger.debug` / `logger.warning`), preventing secret leakage while preserving debuggability.
+- **Disk-Space Preflight Guard:** `aura_core/security/storage_guard.py` enforces `OK` / `WARNING` / `BLOCKED` thresholds and keeps caches/browser profiles on `D:\caches` away from low-space `C:`.
 - **Windows DPAPI Encryption:** Stored API keys reside in `data/local/credentials.dpapi.json` encrypted via `CryptProtectData` and bound to the local Windows user account.
 - **Zero Plaintext Leakage:** Raw keys are never written to SQLite (`aura.db`), browser `localStorage`, application logs, error JSON payloads, or Git commits. Gemini keys travel via the `x-goog-api-key` HTTP header rather than URL query parameters.
 - **Allowlisted Host Operations:** Diagnostic collectors run fixed read-only snippets; application launching is restricted to an explicit allowlist (`ALLOWLISTED_APPS` in `windows.py`).
@@ -449,7 +498,8 @@ All tests were executed locally on **HP Victus 15-fa0xxx** (Windows 11 Home Sing
 ## API Endpoints and MCP Tools
 
 ### Key REST Endpoints (`/api/v1`)
-- `GET /health` — Server, Ollama, and SQLite health plus honest capability flags.
+- `GET /health` — **Public** liveness/readiness probe (Ollama TTL-cached, DB ping, honest capability flags).
+- `GET /system/health` — **Protected** parallel health report (DB, auth, DPAPI vault, `C:`/`D:` disk preflight, provider status counts, capture backends).
 - `GET /providers` | `POST /providers/{id}/connect` | `PATCH /providers/{id}` | `POST /providers/{id}/test` | `DELETE /providers/{id}/key` — Full DPAPI plugin lifecycle and 4-stage real test.
 - `GET/POST /conversations` | `GET/PATCH/DELETE /conversations/{id}` — Persistent ChatGPT-style history.
 - `POST /agent/message` | `POST /agent/tasks/{id}/approve` | `POST /agent/tasks/{id}/cancel` | `POST /agent/freeze` | `POST /agent/resume` | `POST /agent/autonomy` — Head Agent orchestration.
