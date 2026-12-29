@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import logging
 import threading
 import time
 import tkinter as tk
@@ -24,10 +25,14 @@ import urllib.error
 import urllib.request
 import webbrowser
 from ctypes import wintypes
+from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 API_BASE = "http://127.0.0.1:8010/api/v1"
 WEB_URL = "http://127.0.0.1:5173"
+_TOKEN_PATH = Path(__file__).resolve().parents[2] / "data" / "local" / ".session_token"
 
 # Win32 constants for click-through glass overlay & global hotkey
 GWL_EXSTYLE = -20
@@ -47,11 +52,18 @@ _NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def _api_json(method: str, path: str, payload: dict[str, Any] | None = None, timeout: float = 45.0) -> dict[str, Any]:
     url = f"{API_BASE}{path}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json"}
+    try:
+        tok = _TOKEN_PATH.read_text(encoding="utf-8").strip()
+        if tok:
+            headers["X-AURA-Token"] = tok
+    except OSError as exc:
+        logger.debug("Capsule could not read session token file (%s)", type(exc).__name__)
     req = urllib.request.Request(
         url,
         data=data,
         method=method,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
     )
     with _NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
@@ -92,8 +104,8 @@ class GlassOverlay:
                 GWL_EXSTYLE,
                 style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("Win32 click-through style skipped (%s)", type(exc).__name__)
 
     def highlight_box(self, x: int, y: int, w: int, h: int, label: str = "", *, color: str = "#2563EB", ttl_ms: int = 3500) -> None:
         self.canvas.delete("all")
@@ -557,8 +569,8 @@ class AuraCapsuleApp:
 def _safe_post(path: str, payload: dict[str, Any]) -> None:
     try:
         _api_json("POST", path, payload, timeout=3.0)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Capsule background POST '%s' failed (%s)", path, type(exc).__name__)
 
 
 if __name__ == "__main__":
