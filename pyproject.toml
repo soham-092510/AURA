@@ -15,9 +15,18 @@ dependencies = [
     "httpx==0.28.1",
     "python-multipart==0.0.20",
     "pypdf==5.1.0",
+    "openpyxl==3.1.5",
+    "websockets==16.1.1",
+    "PyYAML==6.0.5",
+    "pywinauto==0.6.9; sys_platform == 'win32'",
+    "comtypes==1.5.1; sys_platform == 'win32'",
+    "pywin32==312; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
+docs = [
+    "python-docx==1.2.0",
+]
 dev = [
     "pytest==8.3.4",
     "pytest-asyncio==0.25.0",

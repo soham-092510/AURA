@@ -11,6 +11,8 @@ __pycache__/
 .env.local
 *.key
 *.pem
+.session_token
+data/local/.session_token
 
 # Local runtime data & uploads
 data/local/*
