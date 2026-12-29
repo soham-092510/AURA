@@ -11,6 +11,7 @@ Security:
 
 from __future__ import annotations
 
+import logging
 import platform
 import shutil
 import subprocess
@@ -19,15 +20,41 @@ from typing import Any
 
 from aura_core.device.windows.desktop_control import is_sensitive_window
 
+logger = logging.getLogger(__name__)
+
+_WINDOWS_CACHE: tuple[float, int, dict[str, Any]] | None = None
+_CONTROLS_CACHE: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
+_WINDOWS_CACHE_TTL_S = 1.5
+_CONTROLS_CACHE_TTL_S = 2.0
+
+
+def invalidate_uia_cache() -> None:
+    """Clear short-TTL UIA caches immediately after any UI-mutating action."""
+    global _WINDOWS_CACHE
+    _WINDOWS_CACHE = None
+    _CONTROLS_CACHE.clear()
+
 
 def _is_windows() -> bool:
     return platform.system().lower() == "windows"
 
 
-def list_open_windows(*, limit: int = 30) -> dict[str, Any]:
+def list_open_windows(*, limit: int = 30, force_refresh: bool = False) -> dict[str, Any]:
     """List currently visible top-level Windows applications (no hardcoded app list)."""
+    global _WINDOWS_CACHE
     if not _is_windows():
         return {"ok": False, "supported": False, "windows": [], "error": "Windows only."}
+    cap = max(1, min(int(limit), 80))
+    now = time.monotonic()
+    if (
+        not force_refresh
+        and _WINDOWS_CACHE is not None
+        and _WINDOWS_CACHE[1] == cap
+        and (now - _WINDOWS_CACHE[0]) < _WINDOWS_CACHE_TTL_S
+    ):
+        cached = dict(_WINDOWS_CACHE[2])
+        cached["cached"] = True
+        return cached
     try:
         from pywinauto import Desktop
     except ImportError:
@@ -37,7 +64,7 @@ def list_open_windows(*, limit: int = 30) -> dict[str, Any]:
         desk = Desktop(backend="uia")
         out: list[dict[str, Any]] = []
         for w in desk.windows():
-            if len(out) >= max(1, min(int(limit), 80)):
+            if len(out) >= cap:
                 break
             try:
                 title = (w.window_text() or "").strip()
@@ -60,7 +87,9 @@ def list_open_windows(*, limit: int = 30) -> dict[str, Any]:
                 )
             except Exception:
                 continue
-        return {"ok": True, "supported": True, "count": len(out), "windows": out}
+        result = {"ok": True, "supported": True, "count": len(out), "windows": out, "cached": False}
+        _WINDOWS_CACHE = (time.monotonic(), cap, result)
+        return result
     except Exception as exc:
         return {"ok": False, "supported": True, "windows": [], "error": f"{type(exc).__name__}: {exc}"}
 
@@ -80,10 +109,23 @@ def _find_window(title_contains: str):
     return None, ""
 
 
-def discover_window_controls(title_contains: str, *, max_controls: int = 50) -> dict[str, Any]:
+def discover_window_controls(
+    title_contains: str,
+    *,
+    max_controls: int = 50,
+    force_refresh: bool = False,
+) -> dict[str, Any]:
     """Discover interactive UIA controls inside ANY matching Windows app."""
     if not _is_windows():
         return {"ok": False, "supported": False, "controls": []}
+    cap = max(5, min(int(max_controls), 100))
+    cache_key = (title_contains.strip().lower(), cap)
+    now = time.monotonic()
+    hit = _CONTROLS_CACHE.get(cache_key)
+    if not force_refresh and hit is not None and (now - hit[0]) < _CONTROLS_CACHE_TTL_S:
+        cached = dict(hit[1])
+        cached["cached"] = True
+        return cached
     try:
         win, title = _find_window(title_contains)
     except Exception as exc:
@@ -97,7 +139,7 @@ def discover_window_controls(title_contains: str, *, max_controls: int = 50) -> 
     controls: list[dict[str, Any]] = []
     try:
         for el in win.descendants():
-            if len(controls) >= max(5, min(int(max_controls), 100)):
+            if len(controls) >= cap:
                 break
             try:
                 info = el.element_info
@@ -127,7 +169,9 @@ def discover_window_controls(title_contains: str, *, max_controls: int = 50) -> 
                 )
             except Exception:
                 continue
-        return {"ok": True, "window_title": title, "count": len(controls), "controls": controls}
+        result = {"ok": True, "window_title": title, "count": len(controls), "controls": controls, "cached": False}
+        _CONTROLS_CACHE[cache_key] = (time.monotonic(), result)
+        return result
     except Exception as exc:
         return {"ok": False, "window_title": title, "controls": [], "error": f"{type(exc).__name__}: {exc}"}
 
@@ -181,8 +225,8 @@ def interact_with_control(
     el_name = (el.element_info.name or el.element_info.automation_id or control_query).strip()
     try:
         win.set_focus()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Window focus request ignored (%s)", type(exc).__name__)
 
     act = action.strip().lower()
     try:
@@ -192,6 +236,7 @@ def interact_with_control(
         if act == "set_text":
             clean = str(text or "")[:500]
             el.set_edit_text(clean)
+            invalidate_uia_cache()
             after_val = el.window_text()
             verified = clean in (after_val or "")
             return {
@@ -210,7 +255,8 @@ def interact_with_control(
         except Exception:
             el.click_input()
             method = "click_input"
-        time.sleep(0.25)
+        invalidate_uia_cache()
+        time.sleep(0.08)
         after_title = (win.window_text() or "").strip()
         return {
             "ok": True,
@@ -247,6 +293,7 @@ def launch_app_and_wait(exe_name: str, *, expected_title: str = "", timeout_s: f
     while time.monotonic() < deadline:
         w, title = _find_window(needle)
         if w is not None:
+            invalidate_uia_cache()
             return {
                 "ok": True,
                 "verified": True,
@@ -254,7 +301,7 @@ def launch_app_and_wait(exe_name: str, *, expected_title: str = "", timeout_s: f
                 "pid": proc.pid,
                 "window_title": title,
             }
-        time.sleep(0.35)
+        time.sleep(0.10)
     return {
         "ok": True,
         "verified": False,
