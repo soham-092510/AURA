@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     allow_cloud_models: bool = False
     require_cloud_consent: bool = True
+    require_api_auth: bool = True
 
     cloud_provider_name: str = "openai-compatible"
     cloud_base_url: str = "https://api.openai.com/v1"
@@ -56,6 +57,10 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "aura.db"
+
+    @property
+    def session_token_path(self) -> Path:
+        return self.data_dir / ".session_token"
 
     @property
     def cloud_configured(self) -> bool:

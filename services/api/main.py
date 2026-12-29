@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from aura_core import __version__
 from aura_core.config import Settings
 from aura_core.observability.logging import configure_logging
+from aura_core.security.local_auth import TOKEN_HEADER
 from services.api.dependencies import create_container
 from services.api.routes import (
     agent,
@@ -50,13 +51,39 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=cfg.cors_origin_list,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_headers=["Content-Type", "Authorization", TOKEN_HEADER],
     )
+
+    public_paths = {
+        "/",
+        "/api/v1/health",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/docs/oauth2-redirect",
+    }
 
     @app.middleware("http")
     async def security_and_request_id_middleware(request: Request, call_next):
         req_id = f"req_{uuid.uuid4().hex[:10]}"
         request.state.request_id = req_id
+
+        # Enforce per-launch ephemeral loopback token on every non-public API route
+        path = request.url.path
+        if request.method != "OPTIONS" and path.startswith("/api/") and path not in public_paths:
+            presented = request.headers.get(TOKEN_HEADER)
+            if not container.auth.verify(presented):
+                return JSONResponse(
+                    status_code=401,
+                    content={
+                        "error": "Unauthorized",
+                        "detail": "Missing or invalid local AURA session token.",
+                        "code": "AUTH_REQUIRED" if not presented else "AUTH_INVALID",
+                        "request_id": req_id,
+                    },
+                    headers={"X-Request-ID": req_id},
+                )
+
         response = await call_next(request)
         response.headers["X-Request-ID"] = req_id
         response.headers["X-Content-Type-Options"] = "nosniff"

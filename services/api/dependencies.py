@@ -13,11 +13,13 @@ from aura_core.models.gateway import ModelGateway
 from aura_core.models.plugin_manager import ProviderPluginManager
 from aura_core.reliability.pipeline import ReliabilityPipeline
 from aura_core.security.credentials import CredentialStore
+from aura_core.security.local_auth import LocalSessionAuth
 
 
 @dataclass
 class AppContainer:
     settings: Settings
+    auth: LocalSessionAuth
     store: AuraStore
     checkpoints: PersistentTaskStore
     credentials: CredentialStore
@@ -31,6 +33,11 @@ class AppContainer:
 def create_container(settings: Settings | None = None) -> AppContainer:
     cfg = settings or Settings()
     cfg.ensure_dirs()
+    auth = LocalSessionAuth(
+        cfg.session_token_path,
+        enabled=cfg.require_api_auth,
+        persist_file=cfg.env != "test",
+    )
     store = AuraStore(cfg.db_path)
     checkpoints = PersistentTaskStore(cfg.db_path)
     credentials = CredentialStore(cfg.data_dir / "credentials.dpapi.json")
@@ -48,6 +55,7 @@ def create_container(settings: Settings | None = None) -> AppContainer:
     )
     return AppContainer(
         settings=cfg,
+        auth=auth,
         store=store,
         checkpoints=checkpoints,
         credentials=credentials,
